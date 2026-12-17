@@ -8,7 +8,7 @@ license=('MIT')
 depends=('folio' 'python' 'libvterm')
 _version=1.6.0-rc1
 source=("$url/releases/download/v$_version/folio-plus-$_version-x86_64.tar.gz")
-sha256sums=('5baacf77404fad8eac39ebba2a2162b51f164687344cc3fc0b8b5e5997832f61')
+sha256sums=('87856c2770c7ff00564e436d4bb68abaf83db4f6a682293ee3822083415d968d')
 
 package() {
     cd "folio-plus-$_version-x86_64"

@@ -1,12 +1,12 @@
 # Folio+
 
-Folio+ adds tabs, a dashboard and an optional preview panel to [Folio](https://github.com/omacom/folio) on Omarchy. Keep your Files launcher, bookmarks and **Super + Shift + F** shortcut. Folder colors follow your Omarchy theme as it changes.
+Folio+ adds named workspaces, duplicate review, storage browsing and an integrated terminal to [Folio](https://github.com/omacom/folio) on Omarchy. Keep your Files launcher, bookmarks and **Super + Shift + F** shortcut. Folder colors follow your Omarchy theme as it changes.
 
 ![Folio+ in Modern mode with a pinned Home tab, Favorites and a dark Omarchy theme](dark.png)
 
 ## Install or update
 
-The installer builds **1.5.0-rc1** from source on the main branch. This is a release candidate.
+The installer builds **1.6.0-rc1** from source on the main branch. This is a release candidate.
 
 Requires Arch Linux with Omarchy's Lua bindings and stock Folio as the default directory handler. Close Files windows first. Review [install.sh](install.sh), [build.sh](build.sh) and [setup.py](setup.py) before running.
 
@@ -26,27 +26,35 @@ python3 ~/.local/state/folio-plus/setup.py uninstall && hyprctl reload
 
 This removes the custom binary and shortcut, restores the previous launcher and rolls back the three preferences if unchanged. Backup files and installed build dependencies remain.
 
-## 1.6 · Local preview
+## New in 1.6
+
+Open **More tools** in the sidebar or press **Ctrl+Shift+P** and type a tool name.
+
+### Explore and organize files
 
 - **Storage** now keeps the chart open when you select a folder. Use Back or a breadcrumb to retrace your steps. Open enters a folder in Files and Open in Files opens the displayed location.
 - **Duplicates** shows side-by-side image or text previews, paths, timestamps and estimated reclaimable bytes. Click a row to compare. Keep newest and Keep oldest select the other copies for review. Confirm to recheck hashes and send selected copies to Trash. Every group must keep at least one copy.
 - **Organize** previews moves by type, modification month or a filename pattern and destination folder. Hidden files, partial downloads and occupied names are skipped. Downloads automation is opt-in and checks every five minutes in an active idle window. Files must be at least two minutes old. Disable it in Settings → File Operations.
-- **Operations** adds pause, resume, retry, queue ordering and an estimated time for measured copies. Pausing takes effect at a transfer checkpoint. Retry restarts unfinished files. Right-click Back or Forward for location history.
-- **Workspaces** (Ctrl+Alt+W) saves tabs, layout and view settings under a name. Opening one replaces unpinned tabs and skips unavailable locations. The F9 terminal uses libvterm with a separate shell per folder, up to eight per window. Hide keeps sessions running. End shell terminates a session. F4 still opens the external terminal.
-- **Compare** accepts two files or folders. It checks contents, sizes and modification dates and shows line differences for small UTF-8 files. **Advanced properties** adds recursive totals, file counts, SHA-256 and confirmed octal permission changes to the selected item.
-- **Tags** supports custom names and theme colors. Folio+ updates tagged paths during its own moves, renames and undo. **Clipboard** keeps up to 20 file selections per window and offers open folders as destinations. **Notifications** keeps up to 50 recent messages. Desktop notifications are optional.
-- **Custom actions** uses executable names and arguments. Put {} where the selected paths belong. Review each command before running it. Right-click an image to set the Omarchy wallpaper after confirmation.
-- **Settings** has a navigation sidebar, with a compact selector in narrow windows. Drag handles in Sidebar to reorder sections or uncheck sections to hide them. Adjust folder view retention in Navigation. Under Integration, check installed apps and dependencies or generate a binding for a folder or workspace. Desktop shortcuts only take effect after adding the generated line to your Hyprland bindings.
-- **More tools** in the sidebar and the command palette expose the new features. Search and archive results expand in groups of 500. The interface follows Omarchy colors, font and rounding.
+| Review duplicate copies | Preview organization rules |
+| --- | --- |
+| ![Duplicate images with timestamps, sizes and selection controls](duplicates.png) | ![Proposed destinations before moving files](organize.png) |
 
-## New in 1.5 · Power user update
+![Storage breakdown with clickable breadcrumbs for a design folder](storage.png)
+
+### Manage your workspace
+
+- **Operations** adds pause, resume, retry, queue ordering and an estimated time for measured copies. Pausing takes effect at a transfer checkpoint. Retry restarts unfinished files. Right-click Back or Forward for location history.
+- **Workspaces** (Ctrl+Alt+W) save tabs, layout and view settings under a name. Opening one replaces unpinned tabs and skips unavailable locations. The F9 terminal uses libvterm with a separate shell per folder, up to eight per window. Hide keeps sessions running. End shell terminates a session. F4 still opens the external terminal.
+- **Compare** accepts two files or folders. It checks contents, sizes and modification dates and shows line differences for small UTF-8 files. **Advanced properties** adds recursive totals, file counts, SHA-256 and confirmed octal permission changes to the selected item.
+- **Tags** support custom names and theme colors. Folio+ updates tagged paths during its own moves, renames and undo. **Clipboard** keeps up to 20 file selections per window and offers open folders as destinations. **Notifications** keeps up to 50 recent messages. Desktop notifications are optional.
+- **Custom actions** use executable names and arguments. Put `{}` where the selected paths belong. Review each command before running it. Right-click an image to set the Omarchy wallpaper after confirmation.
+- **Settings** includes a navigation sidebar, with a compact selector in narrow windows. Drag handles in Sidebar to reorder sections or uncheck sections to hide them. Adjust folder view retention in Navigation. Under Integration, check installed apps and dependencies or generate a binding for a folder or workspace. Desktop shortcuts only take effect after adding the generated line to your Hyprland bindings.
+
+## Finding and previewing files
 
 - **Commands** opens with Ctrl+Shift+P. Type the name of a tool and press Enter. F11 hides or restores the toolbar, sidebar and status bar.
-- **Search** opens with Ctrl+Alt+F. Filter by name, type, extension, minimum size in MiB and modification age. Save up to 30 filters including their folder. The smart folders scan Home for screenshot names, files of at least 100 MiB and files changed in the past seven days. Downloads uses ~/Downloads.
-- **Tags** assigns Work, Personal, Important and To Do to selected paths. Find tagged files in the sidebar. Tags stay on this computer and track paths. Retag files after external moves or renames.
+- **Search** opens with Ctrl+Alt+F. Filter by name, type, extension, minimum size in MiB and modification age. Save up to 30 filters including their folder. Use **Load 500 more** to expand results. The smart folders scan Home for screenshot names, files of at least 100 MiB and files changed in the past seven days. Downloads uses ~/Downloads.
 - **Split** opens with Ctrl+Alt+N. Drag the divider to resize the panes or double-click to reset it. Select files, then run Copy to other pane or Move to other pane from Commands. Conflicts show timestamps, sizes and previews for common image formats. Enter a new filename to keep both copies under names you choose.
-- **Storage** shows directory totals or the largest 500 files. Totals count regular files including hidden files, skip nested mounts and count hard links once. Click the sidebar space indicator to start. **Click a folder to explore its storage or use Open to enter it directly.** Click a file to reveal it in its containing folder.
-- **Duplicates** groups nonempty files by size and SHA-256. Show reveals a file. Click a row to review a single copy. Folio+ rechecks the selected file and another matching copy before requesting Trash. Search and duplicate scans skip hidden entries and symlinks. Use Load 500 more for additional matches.
 - **Archive** browses ZIP and TAR folders, including compressed TAR formats supported by Python. Select one regular file to extract it beside the archive. Existing names are protected. Use Load 500 more for additional entries.
 - **Trash** shows deletion dates, original locations and sizes for the current Trash or the home Trash. Select a row to restore it.
 - **Quick Look** opens with Space. Step through files with the arrow keys. DOCX and ODT previews show opening text. The Alt+P inspector can show media dimensions, audio details, duration and PDF page counts when ffprobe and pdfinfo are installed.
@@ -56,8 +64,6 @@ This removes the custom binary and shortcut, restores the previous launcher and 
 | Command palette | Advanced search |
 | --- | --- |
 | ![Commands and their shortcuts](commands.png) | ![Search results filtered by filename](search.png) |
-
-![Storage breakdown for a design folder with four subfolders](storage.png)
 
 ## Everyday file management
 
@@ -71,7 +77,7 @@ This removes the custom binary and shortcut, restores the previous launcher and 
 - Open Settings → About Folio+ to see the version, project links and update status. Optional daily checks read the public GitHub VERSION file. Install updates manually.
 - Try the compact toolbar, thumbnail fades, themed file badges, grouped menus and shortcuts in empty folders.
 
-![Previewing a Q4 prefix on four Markdown files before renaming them](rename.png)
+![Previewing a Q4 prefix on three Markdown files before renaming them](rename.png)
 
 ## Explore Folio+
 
@@ -112,6 +118,9 @@ Pinned tabs reopen when you start Folio+ without a folder. Unpin a tab before cl
 | Action | Control |
 | --- | --- |
 | Command palette | Ctrl+Shift+P |
+| Named workspaces | Ctrl+Alt+W |
+| Toggle the integrated terminal | F9 |
+| Navigation history | Right-click Back or Forward |
 | Advanced search | Ctrl+Alt+F |
 | Quick Look | Space, then Left or Right |
 | Split panes | Ctrl+Alt+N |
@@ -139,7 +148,7 @@ The dashboard combines Folio Recents with up to ten frequent folders, falling ba
 
 ## Build and test
 
-The 1.6 preview requires libvterm. Run `./regression.sh /path/to/build` for the Folio+ feature tests. With `TESTING=ON`, build.sh runs both CTest and the focused regression suite.
+Folio+ 1.6 requires `libvterm`. The source installer checks for it. Run `./regression.sh /path/to/build` for the Folio+ feature tests. With `TESTING=ON`, build.sh runs both CTest and the focused regression suite.
 
 Run `./build.sh` from a clone to produce `build/folio-plus`. Run `TESTING=ON ./build.sh` for the full test suite. Run `./test.sh` on Omarchy to check installation, repeat installation, rollback and removal in a temporary home directory.
 

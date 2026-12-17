@@ -2272,7 +2272,7 @@ index 0000000..eb9385c
 +}
 diff --git i/src/PowerPanel.qml w/src/PowerPanel.qml
 new file mode 100644
-index 0000000..42b3543
+index 0000000..66f54b1
 --- /dev/null
 +++ w/src/PowerPanel.qml
 @@ -0,0 +1,401 @@
@@ -2587,7 +2587,7 @@ index 0000000..42b3543
 +                        Layout.fillWidth:true;Layout.preferredHeight:74;fillMode:Image.PreserveAspectFit
 +                    }
 +                    Label {Layout.fillWidth:true;elide:Text.ElideMiddle;textFormat:Text.PlainText;text:parent.modelData.path}
-+                    Label {text:Format.size(parent.modelData.size)+" · "+new Date(parent.modelData.modified*1000).toLocaleString()}
++                    Label {Layout.fillWidth:true; elide:Text.ElideRight; text:Format.size(parent.modelData.size)+" · "+Qt.formatDateTime(new Date(parent.modelData.modified*1000),"yyyy-MM-dd hh:mm:ss")}
 +                }
 +            }
 +        }
