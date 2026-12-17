@@ -1,6 +1,6 @@
 # Release notes
 
-## 1.3.0-rc1 · Local productivity preview
+## 1.3.0-rc1 · Productivity update (release candidate)
 
 - Drag files across tabs, reorder tabs, and reopen closed tabs with Ctrl+Shift+T.
 - Optionally restore the last window at startup.

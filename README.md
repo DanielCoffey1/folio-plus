@@ -4,9 +4,16 @@ Folio+ adds tabs, a dashboard and an optional preview panel to [Folio](https://g
 
 ![Folio+ in Modern mode with two tabs, Favorites and a dark Omarchy theme](dark.png)
 
+## New in 1.3
+
+- **Move files between tabs.** Drop on a folder tab or hover for a second to open it and choose a subfolder. Hold Ctrl to copy or Shift to move.
+- **Keep your workspace in order.** Drag tabs to rearrange them. Press Ctrl+Shift+T to reopen a closed tab, or opt into session restoration in Settings.
+- **Undo recent changes.** Click the notification within six seconds of a reversible action. Ctrl+Z also works after the notification disappears.
+- **Adjust the layout.** Collapse sidebar sections, preview images on folder tiles, and choose Compact, Comfortable or Spacious spacing.
+
 ## Install or update
 
-**Version 1.3.0-rc1** is a local preview. The public installer below tracks main. To install from this checkout, run `./build.sh && ./test.sh && python3 setup.py install` as your desktop user.
+The installer builds **1.3.0-rc1** from source on the main branch. This is a release candidate.
 
 Requires Arch Linux with Omarchy's Lua bindings and stock Folio as the default directory handler. Close Files windows first. Review [install.sh](install.sh), [build.sh](build.sh) and [setup.py](setup.py) before running.
 
@@ -36,11 +43,16 @@ Use **Settings** to choose Classic, Modern or Monochrome, switch between single-
 | **Dashboard** | **Preview panel** |
 | ![Frequent folders and recent documents](dashboard.png) | ![A Markdown file and its details beside the grid](preview.png) |
 
-### Productivity features
+<details>
+<summary>See the Undo notification after creating a folder</summary>
 
-Drag a tab title onto another tab to reorder it. Drag a file onto a folder tab to drop it there, or hold it over the tab for a second to switch and choose a subfolder. Hold Ctrl to copy or Shift to move. Undo notifications appear for six seconds after reversible operations.
+![Undo New Folder notification for Project briefs](undo.png)
 
-Use the sidebar arrows to collapse sections. In Settings, choose Compact, Comfortable or Spacious. Modern and Monochrome folder tiles can display up to three image thumbnails from the first 96 entries. No subfolders are scanned.
+</details>
+
+### Preferences
+
+Click the arrow beside a sidebar heading to collapse or expand the section. In Modern and Monochrome, folder tiles show up to three image thumbnails from the first 96 entries. Folio+ skips subfolders. Turn off **Show images on folder tiles** in Settings to disable previews.
 
 **Restore tabs on launch** is off by default. When enabled, closing a window saves its tabs, view modes, zoom levels and active tab locally. The last window closed wins. Launching without a folder restores that session and skips missing folders. Explicit folder launches still open the requested location. Turning restoration off clears the saved session.
 
@@ -65,7 +77,7 @@ The dashboard combines Folio Recents with up to ten frequent folders, falling ba
 
 ## Build and test
 
-Run `./build.sh` from a clone to produce `build/folio-plus`. Run `./test.sh` on Omarchy to test installation, repeated installation and removal in a temporary home directory.
+Run `./build.sh` from a clone to produce `build/folio-plus`. Run `TESTING=ON ./build.sh` for the full test suite. Run `./test.sh` on Omarchy to check installation, repeat installation, rollback and removal in a temporary home directory.
 
 Folio+ applies [a patch](folio-plus.patch) to [Folio v0.8.7](https://github.com/omacom/folio/tree/ade02c9c91021435c20a1cafc5770debaf6e97b7). The upstream revision is pinned. System updates do not update this build. Rerun the installer for new Folio+ releases.
 
