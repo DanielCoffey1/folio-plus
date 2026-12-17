@@ -2,9 +2,9 @@
 
 Folio+ adds tabs, a dashboard and an optional preview panel to [Folio](https://github.com/omacom/folio) on Omarchy. Keep your Files launcher, bookmarks and **Super + Shift + F** shortcut. Folder colors follow your Omarchy theme as it changes.
 
-![Folio+ in Modern mode with two tabs, Favorites and a dark Omarchy theme](dark.png)
+![Folio+ in Modern mode with a pinned Home tab, Favorites and a dark Omarchy theme](dark.png)
 
-## New in 1.4 · Local preview
+## New in 1.4 · Workflow update
 
 - Pin a tab from its context menu or press Ctrl+Alt+P. Click its diamond to return to the pinned folder.
 - Select multiple items and press F2 to preview a batch rename with prefixes, suffixes and numbering. Ctrl+Z undoes the batch.
@@ -16,16 +16,11 @@ Folio+ adds tabs, a dashboard and an optional preview panel to [Folio](https://g
 - Open Settings → About Folio+ to see the version, project links and update status. Optional daily checks read the public GitHub VERSION file. Install updates manually.
 - Try the compact toolbar, thumbnail fades, themed file badges, grouped menus and shortcuts in empty folders.
 
-## New in 1.3
-
-- **Move files between tabs.** Drop on a folder tab or hover for a second to open it and choose a subfolder. Hold Ctrl to copy or Shift to move.
-- **Keep your workspace in order.** Drag tabs to rearrange them. Press Ctrl+Shift+T to reopen a closed tab, or opt into session restoration in Settings.
-- **Undo recent changes.** Click the notification within six seconds of a reversible action. Ctrl+Z also works after the notification disappears.
-- **Adjust the layout.** Collapse sidebar sections, preview images on folder tiles, and choose Compact, Comfortable or Spacious spacing.
+![Previewing a Q4 prefix on four Markdown files before renaming them](rename.png)
 
 ## Install or update
 
-The installer builds **1.3.0-rc1** from source on the main branch. This is a release candidate.
+The installer builds **1.4.0-rc1** from source on the main branch. This is a release candidate.
 
 Requires Arch Linux with Omarchy's Lua bindings and stock Folio as the default directory handler. Close Files windows first. Review [install.sh](install.sh), [build.sh](build.sh) and [setup.py](setup.py) before running.
 
@@ -56,15 +51,26 @@ Use **Settings** to choose Classic, Modern or Monochrome, switch between single-
 | ![Frequent folders and recent documents](dashboard.png) | ![A Markdown file and its details beside the grid](preview.png) |
 
 <details>
+<summary>About Folio+ and update checks</summary>
+
+![About Folio+ with the installed version, project links and update controls](about.png)
+
+Open **Settings → About Folio+** to check for a newer version. Daily checks are off by default. Both manual and automatic checks request the public VERSION file from GitHub. To update, rerun the installer above.
+
+</details>
+
+<details>
 <summary>See the Undo notification after creating a folder</summary>
 
-![Undo New Folder notification for Project briefs](undo.png)
+![Undo New Folder notification for Studio archive](undo.png)
 
 </details>
 
 ### Preferences
 
 Click the arrow beside a sidebar heading to collapse or expand the section. In Modern and Monochrome, folder tiles show up to three image thumbnails from the first 96 entries. Folio+ skips subfolders. Turn off **Show images on folder tiles** in Settings to disable previews.
+
+Pinned tabs reopen when you start Folio+ without a folder. Unpin a tab before closing it.
 
 **Restore tabs on launch** is off by default. When enabled, closing a window saves its tabs, view modes, zoom levels and active tab locally. The last window closed wins. Launching without a folder restores that session and skips missing folders. Explicit folder launches still open the requested location. Turning restoration off clears the saved session.
 
@@ -76,7 +82,13 @@ Click the arrow beside a sidebar heading to collapse or expand the section. In M
 | Reopen a closed tab | Ctrl+Shift+T or the curved arrow beside + (last 20 in this window) |
 | Switch tabs | Ctrl+Tab and Ctrl+Shift+Tab |
 | Close a split or extra tab | Ctrl+W |
-| Close a specific tab | Middle-click its title while at least two tabs are open |
+| Pin or unpin the active tab | Ctrl+Alt+P or right-click its title |
+| Rename a selection | F2 |
+| Recent folders and path suggestions | Ctrl+L |
+| Operations across tabs and panes | Ctrl+J |
+| Properties | Ctrl+I |
+| Open a terminal here | F4 |
+| Close an unpinned tab | Middle-click its title while at least two tabs are open |
 | Go to your home folder | Click the house beside Up or press Alt+Home |
 | Toggle grid/list preview | Alt+P |
 | Dashboard | Ctrl+Shift+H |
