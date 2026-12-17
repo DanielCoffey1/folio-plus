@@ -1,0 +1,235 @@
+diff --git i/src/FileTile.qml w/src/FileTile.qml
+index 3a794a2..5d64475 100644
+--- i/src/FileTile.qml
++++ w/src/FileTile.qml
+@@ -10,6 +10,13 @@ import "Format.js" as Format
+ // items are their icon.
+ Item {
+     id: tile
++    Rectangle {
++        anchors.fill: parent
++        anchors.margins: 4
++        radius: 12
++        color: tile.selected || tile.dropLit ? Qt.alpha(theme.accent,0.24) : hover.hovered ? Qt.alpha(theme.foreground,0.07) : "transparent"
++        border.color: tile.selected || tile.cursor || tile.dropLit ? theme.accent : "transparent"
++    }
+ 
+     required property int index
+     property real zoom: 1
+@@ -94,8 +101,10 @@ Item {
+         anchors.horizontalCenter: parent.horizontalCenter
+         width: parent.width - 28
+         text: tile.name
+-        color: tile.cut ? theme.secondaryForeground : tile.current ? theme.accent : theme.foreground
+-        size: 12
++        color: tile.cut ? theme.secondaryForeground : tile.current ? theme.brightForeground : theme.foreground
++        size: 14
++        font.family: "Sans Serif"
++        font.weight: Font.Medium
+         horizontalAlignment: Text.AlignHCenter
+         wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+         maximumLineCount: 2
+@@ -211,18 +220,33 @@ Item {
+     Component {
+         id: folderArt
+ 
+-        Shape {
+-            width: 128
+-            height: 92
+-            preferredRendererType: Shape.CurveRenderer
+-            ShapePath {
+-                fillColor: tile.current || tile.dropLit ? Qt.tint(theme.folderFill, Qt.alpha(theme.accent, 0.3))
+-                    : hover.hovered ? Qt.tint(theme.folderFill, Qt.alpha(theme.foreground, 0.06))
+-                    : theme.folderFill
+-                strokeColor: tile.current || tile.cursor || tile.dropLit ? theme.accent : "transparent"
+-                strokeWidth: tile.dropLit ? 2.5 : tile.current ? 1.5 : 1
+-                joinStyle: tile.iconRadius > 0 ? ShapePath.RoundJoin : ShapePath.MiterJoin
+-                PathSvg { path: tile.folderPath(tile.iconRadius) }
++        Item {
++            id: folder
++            readonly property string category: tile.name.toLowerCase()
++            readonly property color tone: ({
++                downloads: theme.cyan, documents: theme.blue, pictures: theme.magenta,
++                music: theme.red, videos: theme.orange, projects: theme.yellow
++            })[category] || theme.accent
++            readonly property color ink: tone.hslLightness > 0.57
++                ? (theme.background.hslLightness < theme.foreground.hslLightness ? theme.background : theme.foreground)
++                : (theme.background.hslLightness < theme.foreground.hslLightness ? theme.foreground : theme.background)
++            Rectangle { x:6; y:6; width:49; height:24; radius:7; color:Qt.darker(folder.tone,1.25) }
++            Rectangle { x:6; y:15; width:116; height:73; radius:8; color:Qt.darker(folder.tone,1.25) }
++            Rectangle { x:12; y:20; width:104; height:28; radius:5; color:Qt.tint(folder.tone, Qt.alpha(folder.ink, 0.68)) }
++            Rectangle {
++                x:5; y:24; width:118; height:65; radius:8
++                border.color: Qt.alpha(folder.ink, 0.23)
++                gradient: Gradient {
++                    GradientStop { position:0; color:Qt.lighter(folder.tone,1.16) }
++                    GradientStop { position:1; color:Qt.darker(folder.tone,1.07) }
++                }
++                Glyph {
++                    anchors.centerIn: parent
++                    size: 34
++                    visible: ["documents","downloads","pictures","music","videos","projects"].includes(folder.category)
++                    name: folder.category === "projects" ? "codeProject" : folder.category
++                    color:Qt.alpha(folder.ink, 0.9)
++                }
+             }
+         }
+     }
+diff --git i/src/FolderPane.qml w/src/FolderPane.qml
+index 113687a..7618795 100644
+--- i/src/FolderPane.qml
++++ w/src/FolderPane.qml
+@@ -922,6 +922,8 @@ FocusScope {
+     // the sidebar is on the right.
+     PathBar {
+         id: pathBar
++        allowCreate: pane.fileKeys && !pane.inTrash
++        onMakeFolder: pane.openNewFolder(backend.path)
+         x: LayoutMirroring.enabled ? 0 : -pane.barLeft
+         width: pane.barLeft + pane.width
+         onEditDone: pane.focusView()
+diff --git i/src/Glyph.qml w/src/Glyph.qml
+index b274dee..75c6148 100644
+--- i/src/Glyph.qml
++++ w/src/Glyph.qml
+@@ -81,6 +81,10 @@ Item {
+         case "tailnet": return circle(12, 5, 2.5) + circle(5, 18, 2.5) + circle(19, 18, 2.5) + "M10.8 7.2L6.2 15.8M13.2 7.2l4.6 8.6M7.5 18h9"
+         case "folder": return folderBox()
+         case "back": return "M15 6l-6 6 6 6"
++        case "codeProject": return "M8 6l-6 6 6 6M16 6l6 6-6 6M14 4l-4 16"
++        case "parentFolder": return "M5 11l7-7 7 7M12 5v15"
++        case "findFiles": return circle(10,10,6.5) + "M15 15l6 6"
++        case "addFolder": return folderBox() + "M9 14h6M12 11v6"
+         case "forward": return "M9 6l6 6-6 6"
+         case "filter": return "M4 5h16l-6 7v6l-4 2v-8z"
+         case "grid": return box(4, 4, 6, 6, r / 2) + box(14, 4, 6, 6, r / 2) + box(4, 14, 6, 6, r / 2) + box(14, 14, 6, 6, r / 2)
+diff --git i/src/IconButton.qml w/src/IconButton.qml
+index d32afc8..b0c64f5 100644
+--- i/src/IconButton.qml
++++ w/src/IconButton.qml
+@@ -25,10 +25,10 @@ AbstractButton {
+     }
+ 
+     background: Rectangle {
+-        radius: Math.min(4, theme.radius)
++        radius: 8
+         color: button.active ? Qt.alpha(theme.accent, 0.16)
+              : button.hovered && button.enabled ? Qt.alpha(theme.foreground, 0.08)
+-             : "transparent"
++             : button.quiet ? "transparent" : Qt.alpha(theme.foreground, 0.055)
+     }
+ 
+     contentItem: Item {
+@@ -36,7 +36,7 @@ AbstractButton {
+             anchors.centerIn: parent
+             name: button.glyph
+             size: button.glyphSize
+-            color: !button.enabled ? Qt.alpha(theme.foreground, 0.35)
++            color: !button.enabled ? Qt.alpha(theme.foreground, 0.5)
+                  : button.active ? theme.brightForeground
+                  : button.quiet && !button.hovered ? Qt.alpha(theme.secondaryForeground, 0.6)
+                  : theme.foreground
+diff --git i/src/PathBar.qml w/src/PathBar.qml
+index 2e7677b..b4751b6 100644
+--- i/src/PathBar.qml
++++ w/src/PathBar.qml
+@@ -7,6 +7,8 @@ import QtQuick.Layouts
+ // is shown are at the foot of the sidebar, clear of a titlebar's own.
+ Rectangle {
+     id: bar
++    signal makeFolder()
++    property bool allowCreate: false
+ 
+     // Ctrl+L: the path as text to edit. Enter goes there (or connects to a
+     // server's address), Escape cancels, Tab completes a folder name.
+@@ -331,7 +333,26 @@ Rectangle {
+         // Mirrored, back points right.
+         Row {
+             visible: bar.showNav
+-            spacing: 0
++            spacing: 3
++            IconButton {
++                visible: bar.width > 480
++                glyph: "addFolder"
++                text: qsTr("New folder")
++                enabled: bar.allowCreate
++                onClicked: bar.makeFolder()
++            }
++            IconButton {
++                visible: bar.width > 400
++                glyph: "findFiles"
++                text: qsTr("Search this folder")
++                onClicked: bar.search()
++            }
++            IconButton {
++                visible: bar.width > 240
++                glyph: "parentFolder"
++                text: qsTr("Up one folder")
++                onClicked: { bar.stopEditing(); backend.goUp() }
++            }
+             IconButton {
+                 objectName: "backButton"
+                 implicitWidth: Math.round(28 * theme.textScale)
+diff --git i/src/Sidebar.qml w/src/Sidebar.qml
+index 469ed84..064e50a 100644
+--- i/src/Sidebar.qml
++++ w/src/Sidebar.qml
+@@ -8,7 +8,7 @@ import "Format.js" as Format
+ Rectangle {
+     id: sidebar
+ 
+-    color: theme.background
++    color: Qt.tint(theme.background, Qt.alpha(theme.foreground, 0.055))
+     // A long sidebar scrolls inside itself instead of spilling over the
+     // status bar below it.
+     clip: true
+@@ -369,7 +369,7 @@ Rectangle {
+         Accessible.name: text
+ 
+         background: Rectangle {
+-            radius: Math.min(4, theme.radius)
++            radius: 8
+             color: row.active || row.dropLit ? Qt.alpha(theme.accent, 0.16)
+                  : row.hovered && row.enabled ? Qt.alpha(theme.foreground, 0.06) : "transparent"
+             border.width: row.dropLit ? 2 : row.keyed ? 1 : 0
+@@ -391,7 +391,7 @@ Rectangle {
+                 name: row.mark && row.mark.icon ? row.mark.icon : row.glyph
+                 opacity: !row.glyph ? 0 : row.dimmed && !row.hovered && !row.keyed ? 0.65 : 1
+                 color: row.active ? theme.brightForeground
+-                     : row.dimmed && !row.hovered && !row.keyed ? theme.secondaryForeground : theme.foreground
++                     : row.dimmed && !row.hovered && !row.keyed ? theme.secondaryForeground : theme.accent
+             }
+             ColumnLayout {
+                 Layout.fillWidth: true
+@@ -402,6 +402,8 @@ Rectangle {
+                     Layout.fillWidth: true
+                     horizontalAlignment: Text.AlignLeft
+                     text: row.text
++                    font.family: "Sans Serif"
++                    size: 14
+                     elide: Text.ElideRight
+                     color: row.active ? theme.brightForeground
+                          : row.dimmed && !row.hovered && !row.keyed ? theme.secondaryForeground : theme.foreground
+@@ -577,7 +579,7 @@ Rectangle {
+                 color: Qt.alpha(theme.accent, pinDrop.containsDrag ? 0.22 : 0.08)
+                 border.width: pinDrop.containsDrag ? 2 : 1
+                 border.color: theme.accent
+-                radius: Math.min(4, theme.radius)
++                radius: 8
+                 FolioText {
+                     id: dropPinLabel
+                     anchors.centerIn: parent
+diff --git i/src/places.cpp w/src/places.cpp
+index 5baccd1..643b81c 100644
+--- i/src/places.cpp
++++ w/src/places.cpp
+@@ -196,6 +196,9 @@ void Places::refreshPlaces() {
+         const int cmp = collator.compare(a, b);
+         return cmp != 0 ? cmp < 0 : a < b;
+     });
++    const QStringList favorites{"Downloads","Documents","Projects","Pictures","Music","Videos"};
++    for (auto it = favorites.crbegin(); it != favorites.crend(); ++it)
++        if (names.removeOne(*it)) names.prepend(*it);
+     m_hidden = readHidden();
+     names.removeIf([&](const QString &name) { return m_hidden.contains(name); });
+     // Capitalize home folders unless two visible ones would share a label
