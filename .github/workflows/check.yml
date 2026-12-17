@@ -12,8 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     container: archlinux:base-devel
     steps:
-      - run: pacman -Syu --noconfirm git cmake python qt6-base qt6-declarative qt6-wayland qt6-multimedia qt6-imageformats qt6-svg qt6-webengine libarchive fontconfig glib2 wayland zlib xdg-utils noto-fonts dbus
-      - uses: actions/checkout@v4
+      - run: pacman -Syu --noconfirm git jq cmake python qt6-base qt6-declarative qt6-wayland qt6-multimedia qt6-imageformats qt6-svg qt6-webengine libarchive fontconfig glib2 wayland zlib xdg-utils noto-fonts dbus
+      - uses: actions/checkout@v7.0.1
       - name: Build against pinned revision or upstream HEAD
         run: |
           useradd -m tester
@@ -26,7 +26,7 @@ jobs:
             test -n "$ref"
           fi
           runuser -u tester -- env HOME=/home/tester TESTING=ON FOLIO_REF="$ref" dbus-run-session -- bash -ec './build.sh && ./test.sh && ./package.sh'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: folio-plus-linux
           path: dist/*
@@ -37,8 +37,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: folio-plus-linux
           path: dist
