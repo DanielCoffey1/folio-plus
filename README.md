@@ -43,6 +43,8 @@ Use **Settings** to choose Classic, Modern or Monochrome, switch between single-
 | New tab or open a folder in a tab | Ctrl+T or right-click a folder |
 | Switch tabs | Ctrl+Tab and Ctrl+Shift+Tab |
 | Close a split or extra tab | Ctrl+W |
+| Close a specific tab | Middle-click its title while at least two tabs are open |
+| Go to your home folder | Click the house beside Up or press Alt+Home |
 | Toggle grid/list preview | Alt+P |
 | Dashboard | Ctrl+Shift+H |
 | Settings | Ctrl+, |
