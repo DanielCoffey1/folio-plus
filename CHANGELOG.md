@@ -1,5 +1,18 @@
 # Release notes
 
+## 1.6.0-rc1 · Refinement update
+
+- **Storage** now keeps the chart open when you select a folder. Use Back or a breadcrumb to retrace your steps. Open enters a folder in Files and Open in Files opens the displayed location.
+- **Duplicates** shows side-by-side image or text previews, paths, timestamps and estimated reclaimable bytes. Click a row to compare. Keep newest and Keep oldest select the other copies for review. Confirm to recheck hashes and send selected copies to Trash. Every group must keep at least one copy.
+- **Organize** previews moves by type, modification month or a filename pattern and destination folder. Hidden files, partial downloads and occupied names are skipped. Downloads automation is opt-in and checks every five minutes in an active idle window. Files must be at least two minutes old. Disable it in Settings → File Operations.
+- **Operations** adds pause, resume, retry, queue ordering and an estimated time for measured copies. Pausing takes effect at a transfer checkpoint. Retry restarts unfinished files. Right-click Back or Forward for location history.
+- **Workspaces** (Ctrl+Alt+W) saves tabs, layout and view settings under a name. Opening one replaces unpinned tabs and skips unavailable locations. The F9 terminal uses libvterm with a separate shell per folder, up to eight per window. Hide keeps sessions running. End shell terminates a session. F4 still opens the external terminal.
+- **Compare** accepts two files or folders. It checks contents, sizes and modification dates and shows line differences for small UTF-8 files. **Advanced properties** adds recursive totals, file counts, SHA-256 and confirmed octal permission changes to the selected item.
+- **Tags** supports custom names and theme colors. Folio+ updates tagged paths during its own moves, renames and undo. **Clipboard** keeps up to 20 file selections per window and offers open folders as destinations. **Notifications** keeps up to 50 recent messages. Desktop notifications are optional.
+- **Custom actions** uses executable names and arguments. Put {} where the selected paths belong. Review each command before running it. Right-click an image to set the Omarchy wallpaper after confirmation.
+- **Settings** has a navigation sidebar, with a compact selector in narrow windows. Drag handles in Sidebar to reorder sections or uncheck sections to hide them. Adjust folder view retention in Navigation. Under Integration, check installed apps and dependencies or generate a binding for a folder or workspace. Desktop shortcuts only take effect after adding the generated line to your Hyprland bindings.
+- **More tools** in the sidebar and the command palette expose the new features. Search and archive results expand in groups of 500. The interface follows Omarchy colors, font and rounding.
+
 ## 1.5.0-rc1 · Power user update
 
 - **Commands** opens with Ctrl+Shift+P. Type the name of a tool and press Enter. F11 hides or restores the toolbar, sidebar and status bar.

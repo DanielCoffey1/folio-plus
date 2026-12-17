@@ -1,3 +1,16 @@
+diff --git i/CMakeLists.txt w/CMakeLists.txt
+index 08151b0..53fb5ce 100644
+--- i/CMakeLists.txt
++++ w/CMakeLists.txt
+@@ -41,7 +41,7 @@ add_library(folio_core STATIC ${folio_sources})
+ target_include_directories(folio_core PUBLIC src)
+ target_link_libraries(folio_core PUBLIC
+   Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus Qt6::Concurrent
+-  PkgConfig::GIO PkgConfig::FONTCONFIG ZLIB::ZLIB)
++  PkgConfig::GIO PkgConfig::FONTCONFIG ZLIB::ZLIB vterm)
+ if(WAYLAND_CLIENT_FOUND AND TARGET Qt6::GuiPrivate)
+   target_link_libraries(folio_core PUBLIC Qt6::GuiPrivate PkgConfig::WAYLAND_CLIENT)
+   target_compile_definitions(folio_core PRIVATE FOLIO_WAYLAND_FOREIGN=1)
 diff --git i/src/ClashDialog.qml w/src/ClashDialog.qml
 index 1048b89..3fdc7f3 100644
 --- i/src/ClashDialog.qml
@@ -39,7 +52,7 @@ index 1048b89..3fdc7f3 100644
          id: forAll
          visible: dialog.others > 0
 diff --git i/src/FileMenu.qml w/src/FileMenu.qml
-index c13b055..f7f189c 100644
+index c13b055..49433d0 100644
 --- i/src/FileMenu.qml
 +++ w/src/FileMenu.qml
 @@ -19,6 +19,9 @@ FolioMenu {
@@ -107,12 +120,13 @@ index c13b055..f7f189c 100644
      FolioMenuItem {
          shown: fileMenu.forItem && fileMenu.forFiles
          text: qsTr("Copy")
-@@ -220,6 +240,16 @@ FolioMenu {
+@@ -220,6 +240,32 @@ FolioMenu {
      }
      // In the trash nothing an item gets below shows, so no line opens it.
      MenuLine { shown: fileMenu.forFiles && !(fileMenu.forItem && fileMenu.trashView) }
 +    FolioMenuItem {
 +        shown: typeof chooser!=="undefined" && !chooser && !fileMenu.trashView && fileMenu.forItem && fileMenu.forFiles
++        symbol:"tag"
 +        text:"Tags…"
 +        onTriggered:fileMenu.toolRequested("Tags",fileMenu.target.path)
 +    }
@@ -121,10 +135,25 @@ index c13b055..f7f189c 100644
 +        text:"Browse archive…"
 +        onTriggered:fileMenu.toolRequested("Archive",fileMenu.target.path)
 +    }
++    FolioMenuItem {
++        shown:typeof chooser!=="undefined" && !chooser && fileMenu.forSelection && fileMenu.paths.length===2
++        text:"Compare…";symbol:"columns"
++        onTriggered:fileMenu.toolRequested("Compare",fileMenu.target.path)
++    }
++    FolioMenuItem {
++        shown:typeof chooser!=="undefined" && !chooser && fileMenu.forItem && !fileMenu.trashView && !!fileMenu.targetMime?.startsWith("image/")
++        text:"Set wallpaper…";symbol:"pictures"
++        onTriggered:fileMenu.toolRequested("Wallpaper",fileMenu.target.path)
++    }
++    FolioMenuItem {
++        shown:typeof chooser!=="undefined" && !chooser && fileMenu.forFiles && fileMenu.forItem && !fileMenu.trashView
++        text:"Custom actions…";symbol:"commands"
++        onTriggered:fileMenu.toolRequested("Custom actions",fileMenu.target.path)
++    }
      // Archives are extracted, not compressed again.
      readonly property bool archives: !trashView && forItem && forFiles && fileOps.canExtract(paths)
      FolioMenuItem {
-@@ -324,6 +354,13 @@ FolioMenu {
+@@ -324,6 +370,13 @@ FolioMenu {
          onObjectAdded: (index, object) => shareMenu.addMenu(object)
          onObjectRemoved: (index, object) => shareMenu.removeMenu(object)
      }
@@ -139,7 +168,7 @@ index c13b055..f7f189c 100644
      FolioMenuItem {
          shown: !fileMenu.trashView && (fileMenu.forItem ? fileMenu.forFolder && fileMenu.forFiles
 diff --git i/src/FileRow.qml w/src/FileRow.qml
-index adf145b..f1d9cb1 100644
+index adf145b..2de80ef 100644
 --- i/src/FileRow.qml
 +++ w/src/FileRow.qml
 @@ -8,6 +8,24 @@ import "Format.js" as Format
@@ -158,7 +187,7 @@ index adf145b..f1d9cb1 100644
 +            Rectangle {
 +                required property int modelData
 +                width:9; height:9; radius:5
-+                color:[theme.accent,theme.green,theme.red,theme.yellow][modelData] || theme.accent
++                color:theme[Window.window?.tagColors?.[Window.window?.tagNames?.[modelData]]||"accent"] || theme.accent
 +                border.color:theme.background
 +            }
 +        }
@@ -212,7 +241,7 @@ index adf145b..f1d9cb1 100644
  
      // Like the tiles: dragged, a row is a file for the sidebar or another
 diff --git i/src/FileTile.qml w/src/FileTile.qml
-index 3a794a2..4d7b35a 100644
+index 3a794a2..69819d0 100644
 --- i/src/FileTile.qml
 +++ w/src/FileTile.qml
 @@ -10,7 +10,46 @@ import "Format.js" as Format
@@ -231,7 +260,7 @@ index 3a794a2..4d7b35a 100644
 +            Rectangle {
 +                required property int modelData
 +                width:9; height:9; radius:5
-+                color:[theme.accent,theme.green,theme.red,theme.yellow][modelData] || theme.accent
++                color:theme[Window.window?.tagColors?.[Window.window?.tagNames?.[modelData]]||"accent"] || theme.accent
 +                border.color:theme.background
 +            }
 +        }
@@ -487,7 +516,7 @@ index 2b1281b..9e7a9c9 100644
          border.color: theme.accent
          radius: Math.min(6, theme.radius)
 diff --git i/src/FolderPane.qml w/src/FolderPane.qml
-index 113687a..bb4b362 100644
+index 113687a..a31c324 100644
 --- i/src/FolderPane.qml
 +++ w/src/FolderPane.qml
 @@ -15,6 +15,44 @@ FocusScope {
@@ -515,7 +544,7 @@ index 113687a..bb4b362 100644
 +        let views=JSON.parse(host.prefs.folderViews)
 +        delete views[backend.path]
 +        views[backend.path]=[viewMode,zoom]
-+        if(Object.keys(views).length>200)delete views[Object.keys(views)[0]]
++        while(Object.keys(views).length>Math.max(1,host.prefs.viewLimit||200))delete views[Object.keys(views)[0]]
 +        host.prefs.folderViews=JSON.stringify(views)
 +    }
 +    Timer { id:saveView; interval:200; onTriggered:pane.storeView() }
@@ -590,7 +619,7 @@ index 113687a..bb4b362 100644
              if (dialogLoader.item && dialogLoader.item.creating)
                  dialogLoader.item.close()
          }
-@@ -353,7 +407,7 @@ FocusScope {
+@@ -353,11 +407,12 @@ FocusScope {
      // again.
      Connections {
          target: translator
@@ -599,12 +628,30 @@ index 113687a..bb4b362 100644
      }
  
      Connections {
-@@ -480,6 +534,12 @@ FocusScope {
+         target: fileOps
++        ignoreUnknownSignals:true
+         // A pinned folder's pin, or a folder hidden from Home, follows it
+         // through a rename, and through undoing and redoing one.
+         function onRenamed(from, to) { places.renamed(from, to) }
+@@ -384,8 +439,9 @@ FocusScope {
+             else
+                 backend.expectSelection(name)
+         }
+-        function onFailed(message) { backend.showMessage(message) }
+-        function onNotice(notice) { backend.showNotice(notice) }
++        function onTransferNotice(message){if(pane.host?.message)pane.host.message(message,true)}
++        function onFailed(message) { backend.showMessage(message);if(pane.host?.message)pane.host.message(message) }
++        function onNotice(notice) { backend.showNotice(notice);if(pane.host?.message)pane.host.message(notice) }
+         // Work asked for takes the last problem's place in the banner: a
+         // copy tried again isn't hidden under the one that failed. Only
+         // what's asked for does: an extraction's problems stay said while
+@@ -480,6 +536,13 @@ FocusScope {
          function onNewFolderRequested(folder) { pane.openNewFolder(folder) }
          function onDeleteRequested(paths) { pane.confirmDelete(paths) }
          function onEmptyTrashRequested() { pane.emptyTrash() }
 +        function onToolRequested(name,path) {
-+            if(name==="Archive" || name==="Tags")pane.host.showFilesTool(name,pane,path)
++            if(["Tags","Archive","Compare","Advanced properties","Wallpaper"].includes(name))pane.host.showFilesTool(name,pane,path)
++            else if(name==="Custom actions"){pane.host.activePane=pane;pane.host.act(name)}
 +            else pane.host.openTool(name,[path],pane)
 +        }
 +        function onCustomize(path) { pane.host.chooseColor(path) }
@@ -612,7 +659,7 @@ index 113687a..bb4b362 100644
          function onPinRequested(path) { pane.togglePin(path) }
          function onBurnRequested(path, drive) { pane.confirmBurn(path, drive) }
          function onOpenWithRequested(path, mime) { pane.openOpenWith(path, mime) }
-@@ -579,6 +639,16 @@ FocusScope {
+@@ -579,6 +642,16 @@ FocusScope {
                      color: theme.brightForeground
                      elide: Text.ElideRight
                  }
@@ -629,7 +676,7 @@ index 113687a..bb4b362 100644
                  // File work can be stopped where it's shown. A click leaves
                  // the keyboard with the files, since the button goes once
                  // the work stops.
-@@ -745,6 +815,7 @@ FocusScope {
+@@ -745,6 +818,7 @@ FocusScope {
          // The trash offers one thing: emptying it.
          Rectangle {
              Layout.fillWidth: true
@@ -637,7 +684,7 @@ index 113687a..bb4b362 100644
              implicitHeight: Math.max(Math.round(48 * theme.textScale), Math.ceil(emptyTrashButton.implicitHeight) + 12)
              visible: pane.inTrash && backend.folder.count > 0
              color: Qt.alpha(theme.foreground, 0.04)
-@@ -756,6 +827,37 @@ FocusScope {
+@@ -756,6 +830,37 @@ FocusScope {
              }
          }
  
@@ -675,7 +722,7 @@ index 113687a..bb4b362 100644
          Item { implicitHeight: 16 }
  
          // Columns, list or grid: each takes the folder's model and keeps the
-@@ -767,7 +869,7 @@ FocusScope {
+@@ -767,7 +872,7 @@ FocusScope {
              Layout.fillWidth: true
              Layout.fillHeight: true
              Layout.leftMargin: pane.viewMode === "grid" ? 24 : pane.viewMode === "list" ? 20 : 0
@@ -684,7 +731,7 @@ index 113687a..bb4b362 100644
              source: pane.viewMode === "list" ? "FolderList.qml"
                    : pane.viewMode === "columns" ? "FolderColumns.qml"
                    : "FolderGrid.qml"
-@@ -775,7 +877,7 @@ FocusScope {
+@@ -775,7 +880,7 @@ FocusScope {
              onLoaded: {
                  if (pane.viewMode === "columns")
                      item.detailsPane = pane
@@ -693,7 +740,7 @@ index 113687a..bb4b362 100644
                  if (pane.cursorLetGo)
                      item.letGo()
                  else
-@@ -794,6 +896,18 @@ FocusScope {
+@@ -794,6 +899,18 @@ FocusScope {
                  items: view.item
              }
  
@@ -712,7 +759,7 @@ index 113687a..bb4b362 100644
              // Empty-folder / search-empty notice for list and grid (columns show
              // their own per-column placeholders).
              FolioText {
-@@ -807,7 +921,7 @@ FocusScope {
+@@ -807,7 +924,7 @@ FocusScope {
                  readonly property bool searching: backend.folder.loading && backend.folder.query.length > 0
                  visible: pane.viewMode !== "columns" && backend.folder.count === 0
                        && (!backend.folder.loading || searching) && backend.folder.error.length === 0
@@ -721,7 +768,7 @@ index 113687a..bb4b362 100644
                      : backend.folder.query || backend.folder.narrow
                        ? qsTr("Nothing matches “%1”").arg(backend.folder.query || backend.folder.narrow)
                      : plugins.views[backend.path] && plugins.views[backend.path].empty
-@@ -920,8 +1034,78 @@ FocusScope {
+@@ -920,8 +1037,78 @@ FocusScope {
      // Drawn over the window's top bar. It reaches back over the sidebar for
      // the first pane, so the path starts at the window's edge. Mirrored,
      // the sidebar is on the right.
@@ -800,6 +847,36 @@ index 113687a..bb4b362 100644
          x: LayoutMirroring.enabled ? 0 : -pane.barLeft
          width: pane.barLeft + pane.width
          onEditDone: pane.focusView()
+diff --git i/src/FolioMenuItem.qml w/src/FolioMenuItem.qml
+index 376a04c..9ea68f7 100644
+--- i/src/FolioMenuItem.qml
++++ w/src/FolioMenuItem.qml
+@@ -8,6 +8,7 @@ import "Format.js" as Format
+ MenuItem {
+     id: entry
+ 
++    property string symbol: ({"Ctrl+C":"copyFiles","Ctrl+X":"cutFiles","Ctrl+V":"documents","Space":"eye","Ctrl+I":"info","Ctrl+Shift+N":"addFolder","F2":"file","⏎":"open","Del":"trash"})[keys]||""
+     property string keys
+     // Said while it's highlighted, by the pointer or the arrow keys, for an
+     // entry that needs a word more than its label.
+@@ -42,10 +43,16 @@ MenuItem {
+     }
+ 
+     contentItem: Item {
+-        implicitWidth: label.implicitWidth + hint.implicitWidth + 40
++        implicitWidth: label.implicitWidth + hint.implicitWidth + 62
+         implicitHeight: label.implicitHeight
++        Glyph {
++            anchors.left:parent.left;anchors.verticalCenter:parent.verticalCenter
++            visible:!!entry.symbol;name:entry.symbol||"file";size:15
++            color:entry.highlighted?theme.accent:theme.secondaryForeground
++        }
+         FolioText {
+             id: label
++            anchors.leftMargin:22
+             anchors.left: parent.left
+             anchors.verticalCenter: parent.verticalCenter
+             text: entry.text
 diff --git i/src/Format.js w/src/Format.js
 index 81c061f..38f95b6 100644
 --- i/src/Format.js
@@ -837,10 +914,21 @@ index 0000000..d494279
 +    ToolTip.text: "Git · "+[flags.includes("+")?"staged":"", flags.includes("M")?"modified":"", flags.includes("?")?"untracked":""].filter(x=>x).join(", ")
 +}
 diff --git i/src/Glyph.qml w/src/Glyph.qml
-index b274dee..ea7f2f5 100644
+index b274dee..ac6556c 100644
 --- i/src/Glyph.qml
 +++ w/src/Glyph.qml
-@@ -62,6 +62,7 @@ Item {
+@@ -57,11 +57,18 @@ Item {
+     // for this name is built. Any other name, "file" among them, is a page.
+     readonly property string path: {
+         switch (name) {
++        case "copyFiles": return box(8,8,12,13,r)+"M15 6V3H3v13h3"
++        case "cutFiles": return circle(6,6,3)+circle(6,18,3)+"M8 8l12 12M8 16L20 4"
++        case "tag": return "M3 3h9l9 9-9 9-9-9z"+circle(8,8,1)
++        case "eye": return "M2 12Q12-2 22 12Q12 26 2 12Z"+circle(12,12,3)
++        case "info": return circle(12,12,9)+"M12 11v6M12 6v2"
++        case "commands": return box(2,4,20,16,r)+"M6 8l4 4-4 4M13 16h5"
+         case "documents": return page() + "M9 12h6M9 16h6"
+         case "downloads": return "M12 4v11M7 10l5 5 5-5M4 20h16"
          case "pictures": return box(3, 5, 18, 14, r) + "M3 16l5-5 4 4 3-3 6 6" + circle(16, 9, 1.5)
          case "music": return "M9 17V5l11-2v12" + circle(6.5, 17, 2.5) + circle(17.5, 15, 2.5)
          case "videos": return box(3, 5, 18, 14, r) + "M10 9v6l5-3z"
@@ -848,7 +936,7 @@ index b274dee..ea7f2f5 100644
          case "archive": return box(3, 4, 18, 16, r) + "M3 9h18M12 9v8M9.5 12h2.5M12 15h2.5"
          case "disc": return circle(12, 12, 9) + circle(12, 12, 2.5) + "M6.7 10.6A5.5 5.5 0 0 1 10.6 6.7M17.3 13.4A5.5 5.5 0 0 1 13.4 17.3"
          case "code": return "M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 6l-3 12"
-@@ -81,6 +82,11 @@ Item {
+@@ -81,6 +88,11 @@ Item {
          case "tailnet": return circle(12, 5, 2.5) + circle(5, 18, 2.5) + circle(19, 18, 2.5) + "M10.8 7.2L6.2 15.8M13.2 7.2l4.6 8.6M7.5 18h9"
          case "folder": return folderBox()
          case "back": return "M15 6l-6 6 6 6"
@@ -887,7 +975,7 @@ index d32afc8..b0c64f5 100644
                   : button.quiet && !button.hovered ? Qt.alpha(theme.secondaryForeground, 0.6)
                   : theme.foreground
 diff --git i/src/Main.qml w/src/Main.qml
-index 5e6c8a3..3b66a8b 100644
+index 5e6c8a3..6bc6505 100644
 --- i/src/Main.qml
 +++ w/src/Main.qml
 @@ -3,6 +3,7 @@ import QtQuick.Controls
@@ -898,18 +986,26 @@ index 5e6c8a3..3b66a8b 100644
  
  // The window: one bar across the top, under it the sidebar, one folder pane
  // or two side by side (Ctrl+Alt+N splits, Ctrl+W closes the right one).
-@@ -73,6 +74,357 @@ ApplicationWindow {
+@@ -73,6 +74,467 @@ ApplicationWindow {
  
      // The pane keys, the sidebar and the details go to.
      property var activePane: leftPane
 +    property var tabs: [leftPane]
 +    property var primary: leftPane
 +    property string colorTarget: ""
-+    readonly property bool optionsOpen: preferences.visible || palette.visible || hub.visible || power.visible
++    readonly property bool optionsOpen: preferences.visible || palette.visible || hub.visible || power.visible || studio.visible
 +    property alias prefs: preferencesStore
 +    Settings {
 +        id: preferencesStore
 +        category: "FolioPlus"
++        property string tagColors:'{"Work":"accent","Personal":"green","Important":"red","To Do":"yellow"}'
++        property string workspaces:"{}"
++        property string userActions:"{}"
++        property string autoRule:""
++        property bool desktopAlerts:false
++        property int viewLimit:200
++        property string sidebarOrder:"home,pins,tools,views,devices,plugins"
++        property string hiddenSections:""
 +        property string tags: "{}"
 +        property string searches: "[]"
 +        property string keyMap: "{}"
@@ -960,6 +1056,101 @@ index 5e6c8a3..3b66a8b 100644
 +    function openTool(which, paths, source) {
 +        hub.showTool(which, paths || [], source || activePane)
 +    }
++    property var clips:[]
++    property var notices:[]
++    property bool terminalShown:false
++    readonly property var tagColors:JSON.parse(prefs.tagColors)
++    readonly property var workspaces:JSON.parse(prefs.workspaces)
++    readonly property var userActions:JSON.parse(prefs.userActions)
++    function message(text,desktop=false){
++        notices=[new Date().toLocaleTimeString()+"   "+text].concat(notices.slice(0,49))
++        if(desktop && prefs.desktopAlerts)workflow.notify(text)
++    }
++    function organizeFiles(rows,source){
++        if(!source || !rows.length)return
++        let groups=new Map()
++        for(const r of rows){
++            if(!groups.has(r.folder))groups.set(r.folder,[])
++            groups.get(r.folder).push(r.path)
++        }
++        groups.forEach((paths,dest)=>{
++            if(!workflow.prepareFolder(dest)){message("Skipped unavailable destination · "+dest);return}
++            source.paneFileOps.sendToPane(paths,dest,true)
++        })
++    }
++    QtObject {
++        id:automatic
++        property var scanResult:({})
++        property string requested:""
++        onScanResultChanged:if(requested && requested===win.prefs.autoRule && scanResult.rows?.length && !win.jobs)win.organizeFiles(scanResult.rows,win.primary)
++    }
++    Timer {
++        interval:300000;repeat:true
++        running:!chooser && !!win.prefs.autoRule
++        onTriggered:if(!win.jobs && win.active && !win.typing){
++            let q=JSON.parse(win.prefs.autoRule)
++            if(q.root!==places.home+"/Downloads")return
++            automatic.requested=win.prefs.autoRule
++            q.automatic=true
++            workflow.scan(automatic,q)
++        }
++    }
++    function saveWorkspace(name){
++        let data=JSON.parse(prefs.workspaces)
++        if(!name || name.startsWith("/") || name in Object.prototype)return
++        data[name]={list:tabs.map(p=>Object.assign(snapshot(p),{path:p.paneBackend.path})),current:tabs.indexOf(primary),right:split?snapshot(rightPane):null,ratio:prefs.splitRatio,inspector:prefs.inspector}
++        prefs.workspaces=JSON.stringify(data);prefs.sync()
++    }
++    function loadWorkspace(name){
++        const data=workspaces[name]
++        if(!data || jobs || typing){activePane.paneBackend.showMessage("Finish active operations first");return}
++        const entries=data.list.filter(e=>e.path==="recent:" || windows.availableFolder(e.path))
++        if(!entries.length){activePane.paneBackend.showMessage("No workspace folders available");return}
++        if(split)closeSplit()
++        const old=tabs.slice()
++        let chosen=null
++        for(const entry of entries){
++            const p=old.find(p=>p.pinnedPath===entry.path)||addTab(entry.path)
++            if(!p)continue
++            applyTab(p,entry)
++            if(!chosen || entry===data.list[data.current])chosen=p
++        }
++        if(!chosen)return
++        switchTab(chosen)
++        for(const p of old)if(!p.pinnedPath)removeTab(p)
++        prefs.inspector=data.inspector
++        prefs.splitRatio=data.ratio
++        if(data.right && windows.availableFolder(data.right.path)){
++            openSplit()
++            if(rightPane){rightPane.paneBackend.navigate(data.right.path);applyTab(rightPane,data.right)}
++        }
++    }
++    function recordClipboard(){
++        const item=fileOps.clipboardFiles()
++        if(item.paths?.length)clips=[item].concat(clips.filter(x=>JSON.stringify(x)!==JSON.stringify(item)).slice(0,19))
++    }
++    Connections {
++        target:fileOps
++        function onClipboardChanged(){if(!chooser)win.recordClipboard()}
++        function onRelocated(before,after){
++            let data=JSON.parse(win.prefs.tags),changed=false
++            for(const key in data)data[key]=Array.from(new Set(data[key].map(p=>{
++                if(p===before || p.startsWith(before+"/")){changed=true;return after+p.slice(before.length)}
++                return p
++            })))
++            if(changed)win.prefs.tags=JSON.stringify(data)
++        }
++    }
++    StudioPanel {id:studio;host:win}
++    TerminalDock {
++        id:dock
++        host:win
++        visible:win.terminalShown && !chooser
++        anchors.bottom:status.top
++        width:parent.width
++        height:visible?Math.min(285,win.height*.4):0
++        z:9
++    }
 +    property bool minimalist: false
 +    readonly property var tagIndex: {
 +        const tags=JSON.parse(prefs.tags), index={}
@@ -967,9 +1158,9 @@ index 5e6c8a3..3b66a8b 100644
 +            for(const path of tags[name]) (index[path] || (index[path]=[])).push(tagNames.indexOf(name))
 +        return index
 +    }
-+    readonly property var tagNames: ["Work","Personal","Important","To Do"]
++    readonly property var tagNames: Object.keys(tagColors)
 +    readonly property var reserved: ["/", "?", "Alt+Home", "Alt+Left", "Alt+Right", "Alt+Up", "Ctrl+-", "Ctrl+0", "Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+=", "Ctrl+A", "Ctrl+Alt+P", "Ctrl+Alt+S", "Ctrl+C", "Ctrl+F", "Ctrl+H", "Ctrl+I", "Ctrl+L", "Ctrl+O", "Ctrl+P", "Ctrl+Plus", "Ctrl+Q", "Ctrl+S", "Ctrl+Shift+C", "Ctrl+Shift+D", "Ctrl+Shift+N", "Ctrl+Shift+S", "Ctrl+Shift+T", "Ctrl+Shift+Tab", "Ctrl+Shift+Z", "Ctrl+Tab", "Ctrl+V", "Ctrl+W", "Ctrl+X", "Ctrl+Y", "Ctrl+Z", "Delete", "Escape", "F2", "F4", "Shift+Backtab", "Shift+Del", "Shift+Escape", "Shift+F10", "Space", "Tab"]
-+    readonly property var defaults: ({"Commands":"Ctrl+Shift+P","Search":"Ctrl+Alt+F","Focus mode":"F11","Tags":"","Storage":"","Duplicates":"","Archive":"","Trash":"","Copy to other pane":"","Move to other pane":"","Split":"Ctrl+Alt+N","Operations":"Ctrl+J","Preview":"Alt+P","Dashboard":"Ctrl+Shift+H","Settings":"Ctrl+,","New tab":"Ctrl+T","Home":"","Quick Look":"","About Folio+":""})
++    readonly property var defaults: ({"Workspaces":"Ctrl+Alt+W","Organize":"","Compare":"","Advanced properties":"","Terminal panel":"F9","Clipboard":"","Notifications":"","Custom actions":"","Tools":"","Desktop shortcuts":"","Commands":"Ctrl+Shift+P","Search":"Ctrl+Alt+F","Focus mode":"F11","Tags":"","Storage":"","Duplicates":"","Archive":"","Trash":"","Copy to other pane":"","Move to other pane":"","Split":"Ctrl+Alt+N","Operations":"Ctrl+J","Preview":"Alt+P","Dashboard":"Ctrl+Shift+H","Settings":"Ctrl+,","New tab":"Ctrl+T","Home":"","Quick Look":"","About Folio+":""})
 +    readonly property var actions: Object.keys(defaults)
 +    function keyFor(action){return JSON.parse(prefs.keyMap)[action] ?? defaults[action] ?? ""}
 +    function showFilesTool(name,pane,path){
@@ -979,6 +1170,9 @@ index 5e6c8a3..3b66a8b 100644
 +    function act(action,tag) {
 +        const p=activePane
 +        switch(action) {
++        case "Terminal panel":terminalShown=!terminalShown;if(!terminalShown)p.focusView();break
++        case "Clipboard":recordClipboard();studio.show(action);break
++        case "Workspaces":case "Custom actions":case "Notifications":case "Desktop shortcuts":studio.show(action);break
 +        case "Home":p.paneBackend.navigate(places.home);break
 +        case "New tab":addTab("");break
 +        case "Settings":preferences.open();break
@@ -1171,6 +1365,8 @@ index 5e6c8a3..3b66a8b 100644
 +        running: !chooser
 +        onTriggered: {
 +            win.checkIfDue()
++            const name=workflow.workspace()
++            if(name && win.workspaces[name] && win.startupLaunch){win.loadWorkspace(name);return}
 +            if (win.activePane.paneBackend.path !== places.home || win.typing || !win.startupLaunch) return
 +            const restored = win.restoreSession()
 +            const selected = win.primary
@@ -1179,11 +1375,13 @@ index 5e6c8a3..3b66a8b 100644
 +            else if (win.prefs.startDashboard) win.dashboard()
 +        }
 +    }
++    NumberAnimation {id:tabFade;property:"opacity";from:.78;to:1;duration:130;onStopped:if(target)target.opacity=1}
 +    function switchTab(p) {
 +        if (!p || typing || !tabs.includes(p)) return
 +        primary.visible = false
 +        primary = p
 +        p.visible = true
++        if(prefs.motion) {tabFade.target=p;tabFade.restart()}
 +        activePane = p
 +        p.focusView()
 +    }
@@ -1256,7 +1454,16 @@ index 5e6c8a3..3b66a8b 100644
      // The right pane while the window is split.
      property var rightPane: null
      readonly property bool split: rightPane !== null
-@@ -114,16 +466,16 @@ ApplicationWindow {
+@@ -82,7 +544,7 @@ ApplicationWindow {
+     readonly property bool chooserAsking: !!chooserBar.item && chooserBar.item.asking
+     // Whether keys are going into a text field. The right pane can go before
+     // the window does when it closes, leaving activePane null.
+-    readonly property bool typing: (!!activePane && activePane.typing) || chooserTyping
++    readonly property bool typing: dock.activeFocus || (!!activePane && activePane.typing) || chooserTyping
+ 
+     // The process works in the folder the window used last shows, in the
+     // pane used last, for Omarchy's terminal key to open there.
+@@ -114,16 +576,16 @@ ApplicationWindow {
      function closeSplit() {
          if (!rightPane)
              return
@@ -1277,7 +1484,7 @@ index 5e6c8a3..3b66a8b 100644
      // Tab moves the keyboard: sidebar, left pane and its details column
      // (while there's an app to pick there), right pane and its details, and
      // around. Shift+Tab goes back.
-@@ -136,7 +488,7 @@ ApplicationWindow {
+@@ -136,7 +598,7 @@ ApplicationWindow {
          // keyboard.
          const stops = [sidebar]
          const details = []
@@ -1286,7 +1493,7 @@ index 5e6c8a3..3b66a8b 100644
              stops.push(pane)
              if (pane.details && pane.details.takesKeyboard) {
                  stops.push(pane.details)
-@@ -158,8 +510,38 @@ ApplicationWindow {
+@@ -158,8 +620,38 @@ ApplicationWindow {
              next.focusView()
      }
  
@@ -1321,11 +1528,11 @@ index 5e6c8a3..3b66a8b 100644
      Item {
          anchors.fill: parent
 +        anchors.topMargin: tools.height
-+        anchors.bottomMargin: status.height
++        anchors.bottomMargin: status.height+dock.height
          enabled: win.settled
          opacity: win.settled ? 1 : 0
          Behavior on opacity { NumberAnimation { duration: 100 } }
-@@ -168,7 +550,7 @@ ApplicationWindow {
+@@ -168,7 +660,7 @@ ApplicationWindow {
          Keys.onEscapePressed: chooser.cancel()
  
          // The bar across the top; the panes' path bars draw over it.
@@ -1334,7 +1541,7 @@ index 5e6c8a3..3b66a8b 100644
          Rectangle {
              width: parent.width
              height: parent.barHeight
-@@ -183,16 +565,34 @@ ApplicationWindow {
+@@ -183,16 +675,34 @@ ApplicationWindow {
  
              Sidebar {
                  id: sidebar
@@ -1374,7 +1581,7 @@ index 5e6c8a3..3b66a8b 100644
                  Layout.fillWidth: true
                  Layout.fillHeight: true
                  focus: true
-@@ -201,9 +601,17 @@ ApplicationWindow {
+@@ -201,9 +711,17 @@ ApplicationWindow {
              // openSplit() puts the right pane of a split here. Between the
              // panes the divider runs up through the top bar, so each path
              // reads as belonging to the files below it.
@@ -1394,7 +1601,7 @@ index 5e6c8a3..3b66a8b 100644
                  Layout.fillWidth: true
                  Layout.fillHeight: true
 diff --git i/src/PathBar.qml w/src/PathBar.qml
-index 2e7677b..9f41ea1 100644
+index 2e7677b..f5e03ed 100644
 --- i/src/PathBar.qml
 +++ w/src/PathBar.qml
 @@ -1,5 +1,6 @@
@@ -1541,7 +1748,7 @@ index 2e7677b..9f41ea1 100644
                                  color: Qt.alpha(theme.accent, 0.16)
                                  border.width: 1
                                  border.color: theme.accent
-@@ -331,7 +408,45 @@ Rectangle {
+@@ -331,9 +408,58 @@ Rectangle {
          // Mirrored, back points right.
          Row {
              visible: bar.showNav
@@ -1587,13 +1794,44 @@ index 2e7677b..9f41ea1 100644
 +            }
              IconButton {
                  objectName: "backButton"
++                TapHandler {acceptedButtons:Qt.RightButton;onTapped: backButtonMenu.populate()}
++                Menu {
++                    id:backButtonMenu
++                    function populate(){historybackButton.model=backend.trail(false);popup()}
++                    Instantiator {
++                        id:historybackButton
++                        MenuItem {required property int index;required property string modelData;text:modelData;onTriggered:backend.jump(-(index+1))}
++                        onObjectAdded:(i,o)=>backButtonMenu.insertItem(i,o)
++                        onObjectRemoved:(i,o)=>backButtonMenu.removeItem(o)
++                    }
++                }
                  implicitWidth: Math.round(28 * theme.textScale)
+                 glyph: LayoutMirroring.enabled ? "forward" : "back"
+                 text: qsTr("Back")
+@@ -345,6 +471,17 @@ Rectangle {
+             }
+             IconButton {
+                 objectName: "forwardButton"
++                TapHandler {acceptedButtons:Qt.RightButton;onTapped: forwardButtonMenu.populate()}
++                Menu {
++                    id:forwardButtonMenu
++                    function populate(){historyforwardButton.model=backend.trail(true);popup()}
++                    Instantiator {
++                        id:historyforwardButton
++                        MenuItem {required property int index;required property string modelData;text:modelData;onTriggered:backend.jump((index+1))}
++                        onObjectAdded:(i,o)=>forwardButtonMenu.insertItem(i,o)
++                        onObjectRemoved:(i,o)=>forwardButtonMenu.removeItem(o)
++                    }
++                }
+                 implicitWidth: Math.round(28 * theme.textScale)
+                 glyph: LayoutMirroring.enabled ? "back" : "forward"
+                 text: qsTr("Forward")
 diff --git i/src/PlusBar.qml w/src/PlusBar.qml
 new file mode 100644
-index 0000000..73a6589
+index 0000000..a939154
 --- /dev/null
 +++ w/src/PlusBar.qml
-@@ -0,0 +1,177 @@
+@@ -0,0 +1,181 @@
 +import QtQuick
 +import QtQuick.Controls
 +import QtQuick.Layouts
@@ -1625,12 +1863,14 @@ index 0000000..73a6589
 +    component ActionButton: AbstractButton {
 +        id: button
 +        property bool lit: false
++        property string symbol:""
++        Glyph {anchors.centerIn:parent;name:button.symbol||"file";size:17;visible:!!button.symbol;color:button.lit?theme.accent:theme.foreground}
 +        property string hint: ""
 +        Accessible.name: hint || text
 +        ToolTip.visible: hovered && hint.length > 0
 +        ToolTip.text: hint
 +        implicitHeight: 32
-+        implicitWidth: label.implicitWidth + 22
++        implicitWidth: button.symbol?34:label.implicitWidth + 22
 +        focusPolicy: Qt.NoFocus
 +        background: Rectangle {
 +            color: button.lit ? Qt.alpha(theme.accent,0.23) : button.hovered ? Qt.alpha(theme.foreground,0.09) : "transparent"
@@ -1645,7 +1885,7 @@ index 0000000..73a6589
 +            horizontalAlignment: Text.AlignHCenter
 +            verticalAlignment: Text.AlignVCenter
 +            textFormat: Text.PlainText
-+            text: button.text
++            text: button.symbol?"":button.text
 +            elide: Text.ElideRight
 +        }
 +    }
@@ -1763,6 +2003,8 @@ index 0000000..73a6589
 +            ActionButton {
 +                required property string modelData
 +                text: (bar.host.compact ? ({"Commands":"⌘","Operations":"⇅","Preview":"◫","Search":"⌕","Tags":"◆","Split":"◧","Storage":"▤","Focus mode":"□"})[modelData] : modelData)+(modelData==="Operations"&&bar.host.jobs ? " "+bar.host.jobs : "")
++                visible:bar.width>560 || modelData==="Commands"
++                symbol:bar.host.compact?({"Commands":"commands","Operations":"list","Preview":"eye","Search":"findFiles","Tags":"tag","Storage":"drive","Split":"columns","Focus mode":"open","Workspaces":"grid","Organize":"folder","Notifications":"recent","Clipboard":"documents","Terminal panel":"executable"})[modelData]||"file":""
 +                hint: modelData+" "+bar.host.keyFor(modelData)
 +                lit: modelData==="Operations" ? bar.host.jobs>0 : modelData==="Preview" ? bar.host.prefs.inspector : modelData==="Split" && bar.host.split
 +                onClicked: bar.host.act(modelData)
@@ -1773,10 +2015,10 @@ index 0000000..73a6589
 +}
 diff --git i/src/PlusSettings.qml w/src/PlusSettings.qml
 new file mode 100644
-index 0000000..2a2d222
+index 0000000..eb9385c
 --- /dev/null
 +++ w/src/PlusSettings.qml
-@@ -0,0 +1,169 @@
+@@ -0,0 +1,251 @@
 +import QtQuick
 +import QtQuick.Controls
 +import QtQuick.Layouts
@@ -1794,14 +2036,38 @@ index 0000000..2a2d222
 +        return page==="General"
 +    }
 +    anchors.centerIn: parent
-+    width: Math.min(590,host.width-40)
-+    height: Math.min(Math.max(385,content.implicitHeight+40),host.height-40)
++    width: Math.min(785,host.width-28)
++    height: Math.min(580,host.height-30)
 +    padding: 20
 +    modal: true
 +    focus: true
 +    background: Rectangle { color: theme.lighterBackground; radius: 18; border.color: Qt.alpha(theme.foreground,0.25) }
-+    contentItem: Flickable {
++    readonly property var pages:["General","Appearance","Navigation","File Operations","Sidebar","Toolbar","Shortcuts","Integration","About"]
++    function selectPage(name){
++        if(name==="About"){close();host.openTool("About Folio+");return}
++        page=name;flick.contentY=0
++    }
++    contentItem: RowLayout {
++        spacing:16
++        ColumnLayout {
++            visible:panel.width>655
++            Layout.maximumWidth:176;Layout.preferredWidth:176;Layout.fillWidth:false
++            Layout.alignment:Qt.AlignTop
++            Label {text:"Preferences";color:theme.secondaryForeground;Layout.bottomMargin:12}
++            Repeater {
++                model:panel.pages
++                Button {
++                    required property string modelData
++                    Layout.fillWidth:true;flat:panel.page!==modelData
++                    highlighted:panel.page===modelData
++                    text:modelData;onClicked:panel.selectPage(modelData)
++                }
++            }
++        }
++        Flickable {
++        Layout.fillWidth:true;Layout.fillHeight:true
 +        id:flick
++        Layout.preferredWidth:500
 +        clip: true
 +        contentHeight: content.implicitHeight
 +        boundsBehavior: Flickable.StopAtBounds
@@ -1819,12 +2085,69 @@ index 0000000..2a2d222
 +                }
 +                Button { text: "Done"; onClicked: panel.close() }
 +            }
-+            Label { text:"Preferences"; color:theme.secondaryForeground }
 +            ComboBox {
++                visible:panel.width<=655
 +                Layout.fillWidth:true
-+                model:["General","Appearance","Navigation","File Operations","Toolbar","Shortcuts","About"]
-+                onActivated: {if(currentText==="About"){panel.close();panel.host.openTool("About Folio+");currentIndex=model.indexOf(panel.page)}else {panel.page=currentText;flick.contentY=0}}
++                model:panel.pages
++                currentIndex:panel.pages.indexOf(panel.page)
++                onActivated:panel.selectPage(currentText)
 +            }
++            Label {visible:panel.width>655;text:panel.page;font.bold:true;color:theme.accent;Layout.topMargin:14}
++            ColumnLayout {
++                visible:panel.page==="Sidebar"
++                Layout.fillWidth:true
++                Label {text:"Drag a handle to reorder sections. Uncheck to hide." ;wrapMode:Text.Wrap;Layout.fillWidth:true}
++                Repeater {
++                    model:panel.prefs.sidebarOrder.split(",")
++                    RowLayout {
++                        id:sectionRow
++                        required property int index
++                        required property string modelData
++                        Layout.fillWidth:true
++                        Label {
++                            text:"  ☰  ";color:theme.accent;font.pixelSize:20
++                            MouseArea {
++                                anchors.fill:parent;cursorShape:Qt.OpenHandCursor;preventStealing:true
++                                property real origin
++                                onPressed:m=>origin=m.y
++                                onPositionChanged:m=>{if(pressed)parent.y=m.y-origin+parent.y}
++                                onReleased:m=>{
++                                    const a=panel.prefs.sidebarOrder.split(",")
++                                    const dest=Math.max(0,Math.min(a.length-1,sectionRow.index+Math.round((parent.y+parent.height/2-sectionRow.height/2)/sectionRow.height)))
++                                    parent.y=(sectionRow.height-parent.height)/2
++                                    a.splice(dest,0,a.splice(sectionRow.index,1)[0])
++                                    panel.prefs.sidebarOrder=a.join(",")
++                                }
++                            }
++                        }
++                        CheckBox {
++                            Layout.fillWidth:true
++                            text:({home:"Home",pins:"Favorites",tools:"Tools",views:"Views",devices:"Devices",plugins:"Plugins"})[sectionRow.modelData]
++                            checked:!panel.prefs.hiddenSections.split(",").includes(sectionRow.modelData)
++                            onToggled:{
++                                let a=panel.prefs.hiddenSections.split(",").filter(v=>v&&v!==sectionRow.modelData)
++                                if(!checked)a.push(sectionRow.modelData)
++                                panel.prefs.hiddenSections=a.join(",")
++                            }
++                        }
++                    }
++                }
++                Button {text:"Reset sidebar";onClicked:{panel.prefs.sidebarOrder="home,pins,tools,views,devices,plugins";panel.prefs.hiddenSections=""}}
++            }
++            RowLayout {
++                visible:panel.page==="Navigation"
++                Label {text:"Folder view history limit";Layout.fillWidth:true}
++                SpinBox {from:1;to:5000;editable:true;value:panel.prefs.viewLimit;onValueModified:panel.prefs.viewLimit=value}
++            }
++            ColumnLayout {
++                visible:panel.page==="Integration"
++                Switch {text:"Desktop transfer notifications";checked:panel.prefs.desktopAlerts;onToggled:panel.prefs.desktopAlerts=checked}
++                Repeater {
++                    model:["Tools","Desktop shortcuts","Custom actions","Workspaces","Clipboard","Notifications"]
++                    Button {required property string modelData;text:modelData==="Tools"?"Detected apps and dependencies":modelData;onClicked:{panel.close();panel.host.act(modelData)}}
++                }
++            }
++            Button {text:"Stop automatic Downloads organization";visible:panel.page==="File Operations"&&!!panel.prefs.autoRule;onClicked:panel.prefs.autoRule=""}
 +            ColumnLayout {
 +                visible:panel.page==="Appearance"
 +                Layout.fillWidth:true
@@ -1897,7 +2220,7 @@ index 0000000..2a2d222
 +                Flow {
 +                    Layout.fillWidth:true
 +                    Repeater {
-+                        model:["Commands","Preview","Operations","Search","Tags","Storage","Split","Focus mode"]
++                        model:["Commands","Preview","Operations","Search","Tags","Storage","Split","Focus mode","Workspaces","Organize","Notifications","Clipboard","Terminal panel"]
 +                        Button {
 +                            required property string modelData
 +                            visible:!panel.prefs.buttons.split(",").includes(modelData)
@@ -1945,13 +2268,14 @@ index 0000000..2a2d222
 +            Button { visible:panel.page==="Navigation"; text: "Clear folder history"; onClicked: { panel.prefs.folderViews="{}"; panel.prefs.visits = "{}"; panel.prefs.recentPaths = "[]" } }
 +        }
 +    }
++    }
 +}
 diff --git i/src/PowerPanel.qml w/src/PowerPanel.qml
 new file mode 100644
-index 0000000..efc36c4
+index 0000000..42b3543
 --- /dev/null
 +++ w/src/PowerPanel.qml
-@@ -0,0 +1,233 @@
+@@ -0,0 +1,401 @@
 +import QtQuick
 +import QtQuick.Controls
 +import QtQuick.Layouts
@@ -1965,7 +2289,7 @@ index 0000000..efc36c4
 +    property var pane
 +    property string root: ""
 +    property var selection: []
-+    readonly property string helpText: ({"Search":"Search this folder or choose a smart folder below. Presets scan Home.","Duplicates":"SHA-256 groups · Show reveals a file. Click a row to review before moving it to Trash.","Tags":"Select files first to change their tags. Click a tagged item to reveal it.","Storage":"Folder totals include hidden files and exclude mounted subfolders.","Archive":"Select a folder to browse or a file to extract beside the archive.","Trash":"Deletion date, original location and file size"})[mode]||""
++    readonly property string helpText: ({"Search":"Search this folder or choose a smart folder below. Presets scan Home.","Duplicates":"SHA-256 groups · Show reveals a file. Click a row to compare copies.","Tags":"Select files first to change their tags. Click a tagged item to reveal it.","Storage":"Click a folder to explore it. Open shows it in Files.","Archive":"Select a folder to browse or a file to extract beside the archive.","Trash":"Deletion date, original location and file size"})[mode]||""
 +    property var scanResult: ({})
 +    property var rows: []
 +    property string notice: ""
@@ -1975,6 +2299,30 @@ index 0000000..efc36c4
 +    property var tags: JSON.parse(host.prefs.tags)
 +    property var saved: JSON.parse(host.prefs.searches)
 +    property var pending: null
++    enter: Transition {NumberAnimation {property:"opacity";from:0;to:1;duration:panel.host.prefs.motion?110:0}}
++    property var stack: []
++    property var marked: []
++    property var pair: []
++    property int limit:500
++    function drill(path){
++        if(path===root)return
++        stack=stack.concat([root]); root=path;run()
++    }
++    function openFolder(path){close();pane.paneBackend.navigate(path)}
++    function keep(newest){
++        const groups={}
++        for(const r of rows){
++            if(!groups[r.hash])groups[r.hash]=[]
++            groups[r.hash].push(r)
++        }
++        let result=[]
++        for(const h of Object.keys(groups)){
++            const items=groups[h]
++            result=result.concat((newest ? items.slice(1):items.slice(0,-1)).map(r=>r.path))
++        }
++        marked=result
++    }
++    readonly property real markedSize: mode==="Duplicates" ? rows.filter(r=>marked.includes(r.path)).reduce((n,r)=>n+r.size,0) : 0
 +    property string originalRoot: ""
 +    readonly property bool search: mode==="Search"
 +    readonly property bool commands: mode==="Commands"
@@ -1982,7 +2330,7 @@ index 0000000..efc36c4
 +        mode==="Archive" ? archiveRows() : rows
 +    anchors.centerIn: parent
 +    width: Math.min(770,host.width-32)
-+    height: Math.min(commands ? 495 : 610,host.height-36)
++    height: Math.min(commands ? 495 : 685,host.height-36)
 +    modal: true
 +    focus: true
 +    padding: 20
@@ -2011,6 +2359,10 @@ index 0000000..efc36c4
 +        root=pane.paneBackend.path
 +        if(!root.startsWith("/"))root=places.home
 +        originalRoot=root
++        limit=500;stack=[];marked=[];pair=[]
++        if(mode==="Advanced properties"||mode==="Wallpaper")root=target||selection[0]||root
++        if(mode==="Organize" && root===places.home && windows.availableFolder(places.home+"/Downloads"))root=places.home+"/Downloads"
++        if(mode==="Tags"&&!host.tagNames.includes(tag))tag=host.tagNames[0]
 +        if(mode==="Archive")root=target || selection[0] || ""
 +        if(mode==="Trash")root=pane.inTrash ? pane.paneBackend.path : workflow.trashPath()
 +        if(chosen)tag=chosen
@@ -2019,13 +2371,15 @@ index 0000000..efc36c4
 +        largest.checked=false
 +        busy=false; rows=[]; scanResult=({}); notice=""; pending=null
 +        open()
-+        if(commands || search)term.forceActiveFocus()
++        if(mode==="Wallpaper"){confirm.item={wall:true,path:"Use "+root+" as the desktop wallpaper?"};confirm.open()}
++        else if(commands || search)term.forceActiveFocus()
 +        else run()
 +    }
 +    function query() {
-+        return {mode:mode,root:root,paths:tags[tag]||[],term:term.text,ext:ext.text,kind:kind.currentText,days:days.text,minimum:minimum.text,largest:largest.checked}
++        return {mode:mode,root:root,limit:limit,rule:rule.currentText,pattern:pattern.text,destination:destination.text,paths:mode==="Compare"?selection:tags[tag]||[],term:term.text,ext:ext.text,kind:kind.currentText,days:days.text,minimum:minimum.text,largest:largest.checked}
 +    }
 +    function run(request) {
++        if(mode==="Organize" && pane.inTrash){notice="Open a folder outside Trash";return}
 +        if(mode==="Archive" && !root){notice="Select a ZIP or TAR file first";return}
 +        busy=true; notice=""
 +        workflow.scan(panel,request||query())
@@ -2036,6 +2390,15 @@ index 0000000..efc36c4
 +        term.text=p.term||"";ext.text=p.ext||"";minimum.text=p.minimum||"";days.text=p.days||""
 +        kind.currentIndex=Math.max(0,kind.find(p.kind||"Any"))
 +        run()
++    }
++    function saveTag(rename){
++        const name=newTag.text.trim()||(rename?tag:"")
++        const colors=JSON.parse(host.prefs.tagColors), paths=JSON.parse(host.prefs.tags)
++        if(!name || name in Object.prototype || (name in colors && (!rename || name!==tag))){notice="Choose a unique name";return}
++        if(rename && name!==tag){paths[name]=paths[tag]||[];delete paths[tag];delete colors[tag]}
++        colors[name]=ink.currentText
++        host.prefs.tags=JSON.stringify(paths);host.prefs.tagColors=JSON.stringify(colors)
++        tag=name;newTag.clear();run()
 +    }
 +    function changeTag(remove) {
 +        let copy=JSON.parse(host.prefs.tags)
@@ -2048,10 +2411,19 @@ index 0000000..efc36c4
 +        if(!busy)return
 +        busy=false
 +        notice=scanResult.note||""
++        if(scanResult.permissions)permissions.text=scanResult.permissions
++        if(scanResult.plan){
++            host.organizeFiles(scanResult.plan,pane);pending=null;close();return
++        }
++        if(scanResult.batch){
++            pane.paneFileOps.trash(scanResult.batch)
++            pending=null; marked=[];close();return
++        }
++        if(!pending && mode==="Duplicates"){marked=[];pair=(scanResult.rows||[]).slice(0,2)}
 +        if(pending) {
 +            if(scanResult.verified) {
 +                pane.paneFileOps.trash([scanResult.verified])
-+                rows=rows.filter(r=>r.path!==scanResult.verified)
++                rows=rows.filter(r=>r.path!==scanResult.verified);marked=[];pair=[]
 +                notice="Trash requested · Refresh to verify"
 +            }
 +            pending=null
@@ -2060,22 +2432,33 @@ index 0000000..efc36c4
 +    function activate(r) {
 +        if(commands){close();host.act(r);return}
 +        if(r.dir){subdir=r.dir;return}
-+        if(mode==="Archive"||mode==="Duplicates"||mode==="Trash"){confirm.item=r;confirm.open();return}
++        if(mode==="Duplicates"){
++            const other=pair.find(a=>a.hash===r.hash&&a.path!==r.path)||rows.find(a=>a.hash===r.hash&&a.path!==r.path)
++            pair=[r,other].filter(Boolean);return
++        }
++        if(mode==="Storage" && r.isFolder){drill(r.path);return}
++        if(["Advanced properties","Organize","Tools","Compare"].includes(mode))return
++        if(mode==="Archive"||mode==="Trash"){confirm.item=r;confirm.open();return}
 +        close()
-+        if(mode==="Storage" && r.isFolder)pane.paneBackend.navigate(r.path)
-+        else pane.paneBackend.showItem(r.path)
++        pane.paneBackend.showItem(r.path)
 +    }
 +    Dialog {
 +        id: confirm
 +        property var item
 +        anchors.centerIn: parent
 +        width: Math.min(panel.width-55,440)
-+        title: panel.mode==="Duplicates" ? "Move this copy to Trash?" : panel.mode==="Trash" ? "Restore to original location?" : "Extract beside the archive?"
++        title: item?.batch ? "Review duplicates" : item?.permissions||item?.wall||item?.organize||item?.automate ? "Confirm change" : panel.mode==="Duplicates" ? "Move this copy to Trash?" : panel.mode==="Trash" ? "Restore to original location?" : "Extract beside the archive?"
 +        modal: true
++        onRejected:if(item?.wall)panel.close()
 +        standardButtons: Dialog.Ok | Dialog.Cancel
 +        Label { width: parent.width; wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText; text: panel.mode==="Archive" ? confirm.item?.label||"" : (confirm.item?.path||"")+(panel.mode==="Trash" ? "\n"+(confirm.item?.detail||"") : "") }
 +        onAccepted: {
 +            const r=item
++            if(r.wall){panel.run();return}
++            if(r.permissions){panel.run({mode:panel.mode,root:panel.root,permissions:permissions.text,token:panel.scanResult.token});return}
++            if(r.automate){panel.host.prefs.autoRule=JSON.stringify(panel.query());return}
++            if(r.organize){panel.pending=r;panel.run({mode:"Check plan",root:panel.root,rows:panel.rows});return}
++            if(r.batch){panel.pending=r;panel.run({mode:"Validate batch",rows:panel.rows,root:panel.root,selected:panel.marked});return}
 +            if(panel.mode==="Trash"){panel.close();panel.pane.paneFileOps.restore([r.path]);return}
 +            panel.pending=r
 +            if(panel.mode==="Duplicates")panel.run({mode:"Validate",root:r.path,token:r.token,hash:r.hash,peers:panel.rows.filter(a=>a.hash===r.hash&&a.path!==r.path).map(a=>a.path)})
@@ -2086,7 +2469,7 @@ index 0000000..efc36c4
 +        spacing: 9
 +        RowLayout {
 +            Label { text: panel.search ? "Advanced search" : panel.mode; font.pixelSize: 22; font.bold: true; Layout.fillWidth: true }
-+            Button { text: "Refresh"; visible: !panel.commands && !panel.search; enabled: !panel.busy; onClicked: panel.run() }
++            Button { text: "Refresh"; visible: !panel.commands && !panel.search && panel.mode!=="Wallpaper"; enabled: !panel.busy; onClicked: panel.run() }
 +            Button { text: panel.busy ? "Cancel" : "Done"; enabled: !panel.pending; onClicked: panel.close() }
 +        }
 +        Label { visible:!!panel.helpText; Layout.fillWidth:true; wrapMode:Text.Wrap; text:panel.helpText; color:theme.secondaryForeground }
@@ -2146,6 +2529,102 @@ index 0000000..efc36c4
 +            Button { text:"Tag selection"; enabled:panel.selection.length>0; onClicked:panel.changeTag(false) }
 +            Button { text:"Untag"; enabled:panel.selection.length>0; onClicked:panel.changeTag(true) }
 +        }
++        ColumnLayout {
++            visible:panel.mode==="Storage"
++            Layout.fillWidth:true
++            RowLayout {
++                Button {text:"Back";enabled:panel.stack.length>0;onClicked:{panel.root=panel.stack[panel.stack.length-1];panel.stack=panel.stack.slice(0,-1);panel.run()}}
++                Flickable {
++                    id:crumbs
++                    Layout.fillWidth:true;Layout.preferredHeight:44;clip:true
++                    contentWidth:trail.width
++                    onContentWidthChanged:contentX=Math.max(0,contentWidth-width)
++                    Row {
++                        id:trail
++                        Repeater {
++                            model:panel.mode==="Storage" ? ["/"].concat(panel.root.split("/").filter(Boolean)) : []
++                            Button {
++                                required property int index
++                                required property string modelData
++                                flat:true;text:modelData
++                                onClicked:panel.drill("/"+panel.root.split("/").filter(Boolean).slice(0,index).join("/"))
++                            }
++                        }
++                    }
++                }
++                Button {text:"Open in Files";onClicked:panel.openFolder(panel.root)}
++            }
++        }
++        Flow {
++            visible:panel.mode==="Duplicates"
++            Layout.fillWidth:true
++            Button {text:"Keep newest";onClicked:panel.keep(true)}
++            Button {text:"Keep oldest";onClicked:panel.keep(false)}
++            Button {text:"Clear";onClicked:panel.marked=[]}
++            Button {text:"Trash "+panel.marked.length+"…";enabled:!panel.busy&&panel.marked.length>0;onClicked:{confirm.item={batch:true,path:"Recheck and move "+panel.marked.length+" selected copies to Trash?"};confirm.open()}}
++            Label { text:"Reclaimable · "+Format.size(panel.scanResult.reclaim||0)+(panel.marked.length?"   Selected · "+Format.size(panel.markedSize):"");color:theme.accent; height:42;verticalAlignment:Text.AlignVCenter }
++        }
++        RowLayout {
++            visible:panel.mode==="Duplicates" && panel.pair.length===2
++            Layout.fillWidth:true
++            Repeater {
++                model:panel.pair
++                ColumnLayout {
++                    required property var modelData
++                    Layout.fillWidth:true
++                    Layout.preferredWidth:260
++                    Label {
++                        Layout.fillWidth:true
++                        visible:!!parent.modelData.sample
++                        text:parent.modelData.sample||""
++                        maximumLineCount:3;elide:Text.ElideRight;wrapMode:Text.WrapAnywhere
++                        textFormat:Text.PlainText;color:theme.secondaryForeground
++                    }
++                    Image {
++                        visible:/\.(png|jpg|jpeg|webp|gif)$/i.test(parent.modelData.path)
++                        source:visible ? workflow.url(parent.modelData.path) : ""
++                        sourceSize:Qt.size(240,96);asynchronous:true
++                        Layout.fillWidth:true;Layout.preferredHeight:74;fillMode:Image.PreserveAspectFit
++                    }
++                    Label {Layout.fillWidth:true;elide:Text.ElideMiddle;textFormat:Text.PlainText;text:parent.modelData.path}
++                    Label {text:Format.size(parent.modelData.size)+" · "+new Date(parent.modelData.modified*1000).toLocaleString()}
++                }
++            }
++        }
++        RowLayout {
++            visible:panel.mode==="Advanced properties" && !!panel.scanResult.token
++            Label {text:"Octal mode"}
++            TextField {id:permissions;Layout.preferredWidth:94;maximumLength:3;validator:RegularExpressionValidator{regularExpression:/[0-7]{3}/}}
++            Button {text:"Apply…";enabled:permissions.acceptableInput && !panel.busy;onClicked:{confirm.item={permissions:true,path:"Set mode "+permissions.text+" on "+panel.root+"?"};confirm.open()}}
++            Button {text:"Copy checksum";visible:panel.rows.some(r=>r.label==="SHA-256");onClicked:panel.pane.paneFileOps.yank([panel.rows.find(r=>r.label==="SHA-256").detail])}
++        }
++        ColumnLayout {
++            visible:panel.mode==="Organize"
++            RowLayout {
++                ComboBox {id:rule;model:["Type","Date","Custom"];onActivated:panel.rows=[]}
++                Button {text:"Preview";onClicked:panel.run()}
++                Button {text:"Move "+panel.rows.length+"…";enabled:panel.rows.length>0&&!panel.busy;onClicked:{confirm.item={organize:true,path:"Move the "+panel.rows.length+" previewed files into the listed folders?"};confirm.open()}}
++            }
++            RowLayout {
++                visible:rule.currentText==="Custom"
++                TextField {id:pattern;placeholderText:"*.pdf";text:"*.pdf";Layout.fillWidth:true;onTextEdited:panel.rows=[]}
++                TextField {id:destination;placeholderText:"Folder name";text:"Invoices";Layout.fillWidth:true;onTextEdited:panel.rows=[]}
++            }
++            Button {
++                visible:panel.root===places.home+"/Downloads"
++                text:panel.host.prefs.autoRule ? "Stop automatic organization" : "Automate this rule…"
++                enabled:!!panel.host.prefs.autoRule || (!panel.busy && panel.rows.length>0)
++                onClicked:if(panel.host.prefs.autoRule)panel.host.prefs.autoRule="";else {confirm.item={automate:true,path:"While Folio+ is open, move matching Downloads files older than two minutes using this previewed rule every five minutes?"};confirm.open()}
++            }
++        }
++        RowLayout {
++            visible:panel.mode==="Tags"
++            TextField { id:newTag;Layout.fillWidth:true;placeholderText:"Tag name";maximumLength:40 }
++            ComboBox { id:ink;model:["accent","green","red","yellow","blue","magenta","cyan","orange"];Layout.preferredWidth:116 }
++            Button {text:"Add";onClicked:panel.saveTag(false)}
++            Button {text:"Rename / color";onClicked:panel.saveTag(true)}
++        }
++        Button {visible:panel.scanResult.more===true; text:"Load 500 more";enabled:!panel.busy;onClicked:{panel.limit+=500;panel.run()}}
 +        Switch { id:largest; visible:panel.mode==="Storage"; text:"Largest files"; onToggled:panel.run() }
 +        Button { visible:panel.mode==="Archive" && !!panel.subdir; text:"↑ Parent folder"; onClicked:panel.subdir=panel.subdir.slice(0,-1).split("/").slice(0,-1).map(s=>s+"/").join("") }
 +        Label {
@@ -2163,23 +2642,36 @@ index 0000000..efc36c4
 +            enabled:!panel.busy
 +            model:panel.visibleRows
 +            ScrollBar.vertical: ScrollBar {}
++            Label {
++                anchors.centerIn:parent
++                visible:!panel.busy && !list.count && !panel.notice
++                text:panel.search ? "Try a smart folder or change your filters" : panel.mode==="Tags" ? "Choose files, then use Tag selection" : panel.mode==="Duplicates" ? "No duplicate files found" : "No items here"
++                color:theme.secondaryForeground
++            }
 +            delegate: ItemDelegate {
 +                required property var modelData
 +                required property int index
 +                width:list.width-12
-+                height:panel.commands ? 42 : 66
++                height:panel.commands ? 42 : panel.mode==="Advanced properties"?88:66
 +                highlighted:panel.commands && ListView.isCurrentItem
 +                onClicked:panel.activate(modelData)
 +                contentItem: RowLayout {
++                    CheckBox {
++                        visible:panel.mode==="Duplicates"
++                        checked:panel.marked.includes(modelData.path)
++                        onClicked:panel.marked=checked?panel.marked.concat([modelData.path]):panel.marked.filter(p=>p!==modelData.path)
++                    }
++                    Button {visible:panel.mode==="Storage"&&!!modelData.isFolder;text:"Open";onClicked:panel.openFolder(modelData.path)}
++                    Label {visible:panel.mode==="Storage";text:Math.round(100*(modelData.size||0)/Math.max(1,panel.scanResult.total||1))+"%"}
 +                    ColumnLayout {
 +                        Layout.fillWidth:true
 +                        Label { Layout.fillWidth:true; textFormat:Text.PlainText; elide:Text.ElideMiddle; text:panel.commands ? modelData : modelData.title||modelData.label||"" }
-+                        Label { visible:!panel.commands; Layout.fillWidth:true; elide:Text.ElideMiddle; textFormat:Text.PlainText; color:theme.secondaryForeground; text:modelData.detail||""; font.pixelSize:12 }
++                        Label { visible:!panel.commands; Layout.fillWidth:true; elide:Text.ElideMiddle; textFormat:Text.PlainText; color:theme.secondaryForeground; text:modelData.detail||""; wrapMode:panel.mode==="Advanced properties"?Text.WrapAnywhere:Text.NoWrap; font.pixelSize:12 }
 +                        ProgressBar { visible:panel.mode==="Storage"; Layout.fillWidth:true; value:(modelData.size||0)/Math.max(1,panel.scanResult.total||1) }
 +                    }
-+                    Label { text:panel.commands ? panel.host.keyFor(modelData) : modelData.dir ? "" : Format.size(modelData.size||0); visible:panel.mode!=="Tags" }
++                    Label { text:panel.commands ? panel.host.keyFor(modelData) : modelData.dir ? "" : Format.size(modelData.size||0); visible:!["Tags","Tools","Compare"].includes(panel.mode) }
 +                    Button { visible:panel.mode==="Duplicates"; text:"Show"; onClicked:{panel.close();panel.pane.paneBackend.showItem(modelData.path)} }
-+                    Label { color:theme.accent; text:panel.mode==="Duplicates" ? "Trash…" : panel.mode==="Trash" ? "Restore…" : panel.mode==="Archive"&&!modelData.dir ? "Extract…" : "" }
++                    Label { color:theme.accent; text:panel.mode==="Duplicates" ? (panel.marked.includes(modelData.path)?"Trash":"Keep") : panel.mode==="Trash" ? "Restore…" : panel.mode==="Archive"&&!modelData.dir ? "Extract…" : "" }
 +                }
 +            }
 +        }
@@ -2215,7 +2707,7 @@ index 0000000..bce7295
 +    Rectangle { anchors.centerIn: parent; height: parent.height; width: 2; color: theme.accent; visible: grip.containsMouse || grip.pressed }
 +}
 diff --git i/src/Sidebar.qml w/src/Sidebar.qml
-index 469ed84..5025964 100644
+index 469ed84..e72b7b6 100644
 --- i/src/Sidebar.qml
 +++ w/src/Sidebar.qml
 @@ -8,7 +8,7 @@ import "Format.js" as Format
@@ -2227,15 +2719,23 @@ index 469ed84..5025964 100644
      // A long sidebar scrolls inside itself instead of spilling over the
      // status bar below it.
      clip: true
-@@ -80,13 +80,26 @@ Rectangle {
+@@ -80,13 +80,31 @@ Rectangle {
      property int dropHovers: 0
      readonly property bool dragging: drop.containsDrag || dropHovers > 0 || pinDrop.containsDrag
      // Each plugin section's rows, then the row for its view.
 -    function sectionRows(section) { return section.view ? section.rows.concat([section.view]) : section.rows }
+-    readonly property var pluginRows: plugins.sections.reduce((all, section) => all.concat(sectionRows(section)), [])
+-    readonly property var rows: [].concat(places.places, places.pinned, places.views, places.devices, pluginRows)
+-    readonly property int pinnedAt: places.places.length
+-    readonly property int viewsAt: pinnedAt + places.pinned.length
+-    readonly property int devicesAt: viewsAt + places.views.length
+-    readonly property int pluginsAt: devicesAt + places.devices.length
 +    readonly property var preferences: ApplicationWindow.window?.prefs || null
 +    property string temporaryFolds: "[]"
 +    readonly property var folds: JSON.parse(preferences?.folded || temporaryFolds)
-+    function collapsed(key) { return folds.includes(key) }
++    readonly property var order:(preferences?.sidebarOrder||"home,pins,tools,views,devices,plugins").split(",")
++    function hidden(key){return (preferences?.hiddenSections||"").split(",").includes(key)}
++    function collapsed(key) { return hidden(key)||folds.includes(key) }
 +    function toggleSection(key) {
 +        const value = JSON.stringify(collapsed(key) ? folds.filter(f => f !== key) : folds.concat([key]))
 +        if (preferences) preferences.folded = value
@@ -2245,22 +2745,78 @@ index 469ed84..5025964 100644
 +    readonly property var shownViews: collapsed("views") ? [] : places.views
 +    readonly property var shownDrives: collapsed("devices") ? [] : places.devices
 +    function sectionRows(section) { return collapsed("plugin:"+section.title) ? [] : section.view ? section.rows.concat([section.view]) : section.rows }
-     readonly property var pluginRows: plugins.sections.reduce((all, section) => all.concat(sectionRows(section)), [])
--    readonly property var rows: [].concat(places.places, places.pinned, places.views, places.devices, pluginRows)
--    readonly property int pinnedAt: places.places.length
--    readonly property int viewsAt: pinnedAt + places.pinned.length
--    readonly property int devicesAt: viewsAt + places.views.length
--    readonly property int pluginsAt: devicesAt + places.devices.length
++    readonly property var pluginRows: hidden("plugins")?[]:plugins.sections.reduce((all, section) => all.concat(sectionRows(section)), [])
 +    readonly property var homeFolders: collapsed("home") ? [] : places.places.filter(folder => !places.pinned.some(pin => pin.path === folder.path))
-+    readonly property var rows: [].concat(sidebar.homeFolders, shownPins, shownViews, shownDrives, pluginRows)
-+    readonly property int pinnedAt: sidebar.homeFolders.length
-+    readonly property int viewsAt: pinnedAt + shownPins.length
-+    readonly property int devicesAt: viewsAt + shownViews.length
-+    readonly property int pluginsAt: devicesAt + shownDrives.length
++    readonly property var groups:({home:homeFolders,pins:shownPins,views:shownViews,devices:shownDrives,plugins:pluginRows,tools:[]})
++    readonly property var rows: order.reduce((a,k)=>a.concat(groups[k]),[])
++    function offset(key){return order.slice(0,order.indexOf(key)).reduce((n,k)=>n+groups[k].length,0)}
++    readonly property int homeAt:offset("home")
++    readonly property int pinnedAt:offset("pins")
++    readonly property int viewsAt:offset("views")
++    readonly property int devicesAt:offset("devices")
++    readonly property int pluginsAt:offset("plugins")
      // Where a plugin section's rows start in `rows`.
      function sectionAt(index) {
          let at = pluginsAt
-@@ -259,7 +272,7 @@ Rectangle {
+@@ -140,7 +158,7 @@ Rectangle {
+     // A pinned folder is unpinned, a plugin's item taken off the sidebar.
+     Keys.onDeletePressed: {
+         const row = rows[cursor]
+-        if (cursor >= pinnedAt && cursor < viewsAt)
++        if (cursor >= pinnedAt && cursor < pinnedAt+shownPins.length)
+             places.unpin(row.path)
+         else if (row && row.forgettable)
+             plugins.forget(row.plugin, row.id)
+@@ -150,12 +168,12 @@ Rectangle {
+ 
+     // Alt+⏎ (or the Menu key) on a drive, a folder of Home or Pinned, or
+     // Recents opens its menu beside it; the files' menu stands aside for it.
+-    readonly property var keyedDrive: activeFocus && cursor >= devicesAt && cursor < pluginsAt
++    readonly property var keyedDrive: activeFocus && cursor >= devicesAt && cursor < devicesAt+shownDrives.length
+                                       ? driveRows.itemAt(cursor - devicesAt) : null
+     readonly property var keyedPlace: !activeFocus ? null
+-                                    : cursor < pinnedAt ? homeRows.itemAt(cursor)
+-                                    : cursor < viewsAt ? pinRows.itemAt(cursor - pinnedAt) : null
+-    readonly property var keyedView: activeFocus && cursor >= viewsAt && cursor < devicesAt
++                                    : cursor>=homeAt && cursor < homeAt+homeFolders.length ? homeRows.itemAt(cursor-homeAt)
++                                    : cursor>=pinnedAt && cursor < pinnedAt+shownPins.length ? pinRows.itemAt(cursor - pinnedAt) : null
++    readonly property var keyedView: activeFocus && cursor >= viewsAt && cursor < viewsAt+shownViews.length
+                                     ? viewRows.itemAt(cursor - viewsAt)
+                                     : null
+     function menuKey(event) {
+@@ -181,7 +199,7 @@ Rectangle {
+         if (keyedDrive)
+             showDriveMenu(keyedDrive.modelData, keyedDrive)
+         else if (keyedPlace)
+-            showPlaceMenu(keyedPlace.modelData, cursor >= pinnedAt, keyedPlace, null,
++            showPlaceMenu(keyedPlace.modelData, cursor >= pinnedAt && cursor<pinnedAt+shownPins.length, keyedPlace, null,
+                           event.key === Qt.Key_F10 && !!(event.modifiers & Qt.ShiftModifier))
+         else if (keyedView && keyedView.modelData.icon === "recent")
+             showRecentMenu(keyedView)
+@@ -212,19 +230,19 @@ Rectangle {
+     function pinAt(scenePosition) {
+         if (!flick.contains(flick.mapFromItem(null, scenePosition)))
+             return null
+-        const y = column.mapFromItem(null, scenePosition).y
++        const y = pinsGroup.mapFromItem(null, scenePosition).y
+         for (let i = 0; i < pinRows.count; ++i) {
+             const row = pinRows.itemAt(i)
+             if (!row)
+                 continue
+-            const bottom = row.y + row.height + (i + 1 < pinRows.count ? column.spacing : 0)
++            const bottom = row.y + row.height + (i + 1 < pinRows.count ? column.rowSpacing : 0)
+             if (y >= row.y && y < bottom)
+                 return row
+         }
+         return null
+     }
+     function movePin(path, destination) {
+-        const keepCursor = cursor >= pinnedAt && cursor < viewsAt && rows[cursor]?.path === path
++        const keepCursor = cursor >= pinnedAt && cursor < pinnedAt+shownPins.length && rows[cursor]?.path === path
+         if (!places.movePin(path, destination) || !keepCursor)
+             return
+         const at = places.pinned.findIndex(pin => pin.path === path)
+@@ -259,7 +277,7 @@ Rectangle {
      readonly property string activePath: {
          let best = ""
          const here = sidebar.target.path
@@ -2269,7 +2825,7 @@ index 469ed84..5025964 100644
                              plugins.sections.filter(section => section.view).map(section => section.view)]) {
              for (const p of list) {
                  if (p.path && p.path !== "/" && (here === p.path || here.startsWith(p.path + "/")) && p.path.length > best.length)
-@@ -304,6 +317,30 @@ Rectangle {
+@@ -304,6 +322,30 @@ Rectangle {
      }
  
      component SectionLabel: FolioText {
@@ -2300,7 +2856,7 @@ index 469ed84..5025964 100644
          Layout.topMargin: 21
          Layout.leftMargin: 14
          Layout.bottomMargin: 6
-@@ -369,7 +406,7 @@ Rectangle {
+@@ -369,7 +411,7 @@ Rectangle {
          Accessible.name: text
  
          background: Rectangle {
@@ -2309,7 +2865,7 @@ index 469ed84..5025964 100644
              color: row.active || row.dropLit ? Qt.alpha(theme.accent, 0.16)
                   : row.hovered && row.enabled ? Qt.alpha(theme.foreground, 0.06) : "transparent"
              border.width: row.dropLit ? 2 : row.keyed ? 1 : 0
-@@ -388,10 +425,10 @@ Rectangle {
+@@ -388,10 +430,10 @@ Rectangle {
              // Kept in its place, but empty, while the row shows a button
              // over it. A plugin's mark can give the row an icon of its own.
              Glyph {
@@ -2322,7 +2878,7 @@ index 469ed84..5025964 100644
              }
              ColumnLayout {
                  Layout.fillWidth: true
-@@ -402,6 +439,8 @@ Rectangle {
+@@ -402,6 +444,8 @@ Rectangle {
                      Layout.fillWidth: true
                      horizontalAlignment: Text.AlignLeft
                      text: row.text
@@ -2331,7 +2887,30 @@ index 469ed84..5025964 100644
                      elide: Text.ElideRight
                      color: row.active ? theme.brightForeground
                           : row.dimmed && !row.hovered && !row.keyed ? theme.secondaryForeground : theme.foreground
-@@ -494,13 +533,12 @@ Rectangle {
+@@ -481,31 +525,38 @@ Rectangle {
+         acceptedButtons: Qt.NoButton
+         boundsBehavior: Flickable.StopAtBounds
+ 
+-        ColumnLayout {
++        GridLayout {
++            columns:1
++            rowSpacing:1
+             id: column
+             x: 12
+             y: 20
+             width: sidebar.width - 24
+-            spacing: 1
+ 
++            ColumnLayout {
++                id: homeGroup
++                Layout.column:0
++                Layout.row:sidebar.order.indexOf("home")
++                Layout.fillWidth:true
++                spacing:1
++                visible:!sidebar.hidden("home")
+             // The section's label is home itself: click it to go there.
+             SectionLabel {
+                 Layout.topMargin: 0
                  text: qsTr("Home")
                  color: sidebar.target.path === places.home ? theme.accent
                       : homeHover.hovered ? theme.foreground : theme.secondaryForeground
@@ -2348,7 +2927,24 @@ index 469ed84..5025964 100644
                  PlaceRow {
                      id: homeRow
                      required property var modelData
-@@ -521,10 +559,10 @@ Rectangle {
+                     required property int index
+-                    rowIndex: index
++                    rowIndex: sidebar.homeAt+index
+                     dropPath: modelData.path
+                     text: modelData.name
+                     glyph: modelData.icon
+@@ -518,13 +569,21 @@ Rectangle {
+                 }
+             }
+ 
++            }
++            ColumnLayout {
++                id: pinsGroup
++                Layout.column:0
++                Layout.row:sidebar.order.indexOf("pins")
++                Layout.fillWidth:true
++                spacing:1
++                visible:!sidebar.hidden("pins")
              // Pinned folders from anywhere, kept in Folio's bookmarks. While a
              // folder is dragged over the sidebar, the section shows (even
              // empty) as the place to drop it.
@@ -2361,7 +2957,7 @@ index 469ed84..5025964 100644
                  PlaceRow {
                      id: pinRow
                      required property var modelData
-@@ -573,11 +611,11 @@ Rectangle {
+@@ -573,11 +632,11 @@ Rectangle {
              Rectangle {
                  Layout.fillWidth: true
                  implicitHeight: Math.max(34, Math.round(28 * theme.textScale), Math.ceil(dropPinLabel.implicitHeight) + 10)
@@ -2375,10 +2971,18 @@ index 469ed84..5025964 100644
                  FolioText {
                      id: dropPinLabel
                      anchors.centerIn: parent
-@@ -600,11 +638,50 @@ Rectangle {
+@@ -600,11 +659,79 @@ Rectangle {
                  }
              }
  
++            }
++            ColumnLayout {
++                id: toolsGroup
++                Layout.column:0
++                Layout.row:sidebar.order.indexOf("tools")
++                Layout.fillWidth:true
++                spacing:1
++                visible:!sidebar.hidden("tools")
 +            ColumnLayout {
 +                visible: !!sidebar.preferences?.tags && (typeof chooser==="undefined" || !chooser)
 +                Layout.fillWidth:true
@@ -2387,6 +2991,19 @@ index 469ed84..5025964 100644
 +                    Button { flat:true; text:"Search"; onClicked:sidebar.pane.host.act("Search") }
 +                    Button { flat:true; text:"Tags"; onClicked:sidebar.pane.host.act("Tags") }
 +                }
++                Button {
++                    flat:true;Layout.fillWidth:true;text:"More tools  ▾"
++                    onClicked:moreTools.popup()
++                    Menu {
++                        id:moreTools
++                        Instantiator {
++                            model:["Workspaces","Organize","Duplicates","Compare","Storage","Terminal panel","Clipboard","Notifications","Tools"]
++                            MenuItem {required property string modelData;text:modelData;onTriggered:sidebar.pane.host.act(modelData)}
++                            onObjectAdded:(i,o)=>moreTools.insertItem(i,o)
++                            onObjectRemoved:(i,o)=>moreTools.removeItem(o)
++                        }
++                    }
++                }
 +                Repeater {
 +                    model: sidebar.pane?.host?.tagNames || []
 +                    Button {
@@ -2394,7 +3011,7 @@ index 469ed84..5025964 100644
 +                        required property string modelData
 +                        visible:(JSON.parse(sidebar.preferences?.tags||"{}")[modelData]||[]).length>0
 +                        flat:true
-+                        contentItem: Label { color:[theme.accent,theme.green,theme.red,theme.yellow][index]||theme.accent; text:"●  "+parent.modelData }
++                        contentItem: Label { color:theme[sidebar.pane?.host?.tagColors?.[parent.modelData]||"accent"]||theme.accent; text:"●  "+parent.modelData }
 +                        onClicked:sidebar.pane.host.act("Tags",modelData)
 +                    }
 +                }
@@ -2418,6 +3035,14 @@ index 469ed84..5025964 100644
 +                }
 +                ProgressBar { Layout.fillWidth:true; visible:!!disk.scanResult.total; value:1-(disk.scanResult.free||0)/(disk.scanResult.total||1) }
 +            }
++            }
++            ColumnLayout {
++                id: viewsGroup
++                Layout.column:0
++                Layout.row:sidebar.order.indexOf("views")
++                Layout.fillWidth:true
++                spacing:1
++                visible:!sidebar.hidden("views")
              // Views: lists that aren't a folder of their own.
 -            SectionLabel { text: qsTr("Views") }
 +            SectionLabel { sectionKey: "views"; text: qsTr("Views") }
@@ -2428,7 +3053,19 @@ index 469ed84..5025964 100644
                  PlaceRow {
                      id: viewRow
                      required property var modelData
-@@ -627,10 +704,10 @@ Rectangle {
+@@ -623,14 +750,22 @@ Rectangle {
+                 }
+             }
+ 
++            }
++            ColumnLayout {
++                id: devicesGroup
++                Layout.column:0
++                Layout.row:sidebar.order.indexOf("devices")
++                Layout.fillWidth:true
++                spacing:1
++                visible:!sidebar.hidden("devices")
+             // Each drive says how much is free under its name, where there's
              // room for it, and while it's hovered or has the keyboard its icon
              // becomes the button that ejects (or mounts) it. Right-clicked, it
              // has a menu of what else can be done to it.
@@ -2441,7 +3078,7 @@ index 469ed84..5025964 100644
                  PlaceRow {
                      id: driveRow
                      required property var modelData
-@@ -650,6 +727,22 @@ Rectangle {
+@@ -650,6 +785,22 @@ Rectangle {
                      active: !!modelData.path && sidebar.activePath === modelData.path
                      dimmed: unmounted && !eject.hovered && !mounting
                      onClicked: sidebar.openDrive(modelData)
@@ -2464,7 +3101,22 @@ index 469ed84..5025964 100644
                      detail: {
                          translator.language // Re-read when the language (and so its digits) changes.
                          return modelData.free < 0 ? "" : Format.free(modelData.free)
-@@ -696,9 +789,9 @@ Rectangle {
+@@ -685,6 +836,14 @@ Rectangle {
+                 }
+             }
+ 
++            }
++            ColumnLayout {
++                id: pluginsGroup
++                Layout.column:0
++                Layout.row:sidebar.order.indexOf("plugins")
++                Layout.fillWidth:true
++                spacing:1
++                visible:!sidebar.hidden("plugins")
+             // Plugins' sections: their items, or the ones opened lately,
+             // then the row for the view of them all.
+             Repeater {
+@@ -696,9 +855,9 @@ Rectangle {
                      readonly property int at: sidebar.sectionAt(index)
                      Layout.fillWidth: true
                      spacing: 1
@@ -2476,7 +3128,7 @@ index 469ed84..5025964 100644
                          PlaceRow {
                              id: itemRow
                              required property var modelData
-@@ -714,7 +807,7 @@ Rectangle {
+@@ -714,7 +873,7 @@ Rectangle {
                          }
                      }
                      PlaceRow {
@@ -2485,12 +3137,253 @@ index 469ed84..5025964 100644
                          rowIndex: section.at + section.modelData.rows.length
                          text: section.modelData.view ? section.modelData.view.name : ""
                          glyph: section.modelData.view ? section.modelData.view.icon : ""
+@@ -729,6 +888,7 @@ Rectangle {
+                     }
+                 }
+             }
++            }
+         }
+     }
+ }
+diff --git i/src/StudioPanel.qml w/src/StudioPanel.qml
+new file mode 100644
+index 0000000..3378871
+--- /dev/null
++++ w/src/StudioPanel.qml
+@@ -0,0 +1,124 @@
++import QtQuick
++import QtQuick.Controls
++import QtQuick.Layouts
++Popup {
++    id:studio
++    required property var host
++    property string mode
++    objectName:"studioPanel"
++    property string feedback
++    property var scanResult:({})
++    property var selection:[]
++    property string folder
++    property var destinations:[]
++    readonly property bool workspace:mode==="Workspaces"
++    readonly property bool actions:mode==="Custom actions"
++    readonly property bool clipboard:mode==="Clipboard"
++    readonly property bool shortcuts:mode==="Desktop shortcuts"
++    readonly property bool log:mode==="Notifications"
++    function show(action){
++        mode=action
++        feedback=""
++        folder=host.activePane.paneBackend.path
++        selection=Array.from(host.activePane.selectedPaths())
++        destinations=Array.from(new Set(host.workPanes.map(p=>p.paneBackend.path).filter(p=>p.startsWith("/"))))
++        title.clear();command.clear();open();if(workspace||actions)title.forceActiveFocus()
++    }
++    onScanResultChanged:feedback=scanResult.note||""
++    function shortcut(){
++        const val=target.currentText
++        if(!val || !shortcuts)return ""
++        const cmd=val.startsWith("/")?"folio-plus -- "+quote(val):"env FOLIO_WORKSPACE="+quote(val)+" folio-plus"
++        return 'o.bind('+JSON.stringify(combo.text)+', "Folio+", '+JSON.stringify(cmd)+')'
++    }
++    function quote(s){return "'"+s.split("'").join("'\\''")+"'"}
++    function save(){
++        const key=title.text.trim()
++        if(workspace&&key.startsWith("/")){feedback="Choose a name without a leading slash";return}
++        if(!key||key in Object.prototype)return
++        if(workspace)host.saveWorkspace(key)
++        else {
++            const data=JSON.parse(host.prefs.userActions)
++            data[key]=command.text.trim()
++            host.prefs.userActions=JSON.stringify(data)
++        }
++        feedback="Saved · "+key
++        title.clear();command.clear()
++    }
++    modal:true;focus:true
++    anchors.centerIn:parent
++    width:Math.min(host.width-36,700);height:Math.min(host.height-48,500)
++    padding:18
++    background:Rectangle {color:theme.lighterBackground;radius:theme.radius;border.color:Qt.alpha(theme.foreground,.2)}
++    contentItem:ColumnLayout {
++        RowLayout {
++            Label {text:studio.mode;Layout.fillWidth:true;font.pixelSize:22;font.bold:true}
++            Button {text:"Clear";visible:studio.log||studio.clipboard;onClicked:if(studio.log)studio.host.notices=[];else studio.host.clips=[]}
++            Button {text:"Done";onClicked:studio.close()}
++        }
++        Label {
++            Layout.fillWidth:true;wrapMode:Text.Wrap
++            text:studio.workspace?"Save your tabs and split layout. Opening a workspace replaces unpinned tabs.":studio.actions?"Use an executable and arguments. {} expands to selected paths. Commands run without a shell.":studio.clipboard?"Choose a destination. History is kept for this window only.":studio.shortcuts?"Choose a folder or workspace and copy the binding into ~/.config/hypr/bindings.lua after checking for conflicts.":"Recent operations and errors"
++        }
++        RowLayout {
++            visible:studio.workspace||studio.actions
++            TextField {id:title;Layout.fillWidth:true;placeholderText:"Name";maximumLength:60}
++            TextField {id:command;visible:studio.actions;Layout.fillWidth:true;placeholderText:"code -- {}"}
++            Button {text:"Save";enabled:!!title.text.trim()&&(studio.workspace||!!command.text.trim());onClicked:studio.save()}
++        }
++        ComboBox {id:dest;visible:studio.clipboard;Layout.fillWidth:true;model:studio.destinations}
++        ColumnLayout {
++            visible:studio.shortcuts
++            ComboBox {id:target;Layout.fillWidth:true;model:studio.destinations.concat(Object.keys(studio.host.workspaces))}
++            TextField {id:combo;text:"SUPER + ALT + F";Layout.fillWidth:true}
++            TextArea {id:snippet;text:studio.shortcut();Layout.fillWidth:true;readOnly:true;wrapMode:TextEdit.WrapAnywhere}
++            Button {text:"Copy binding";onClicked:{snippet.selectAll();snippet.copy();studio.feedback="Binding copied"}}
++        }
++        Label {visible:!!studio.feedback;text:studio.feedback;Layout.fillWidth:true;wrapMode:Text.Wrap;color:theme.accent;textFormat:Text.PlainText}
++        ListView {
++            id:list;clip:true
++            Layout.fillWidth:true;Layout.fillHeight:true
++            model:studio.workspace?Object.keys(studio.host.workspaces):studio.actions?Object.keys(studio.host.userActions):studio.clipboard?studio.host.clips:studio.log?studio.host.notices:[]
++            ScrollBar.vertical:ScrollBar{}
++            Label {anchors.centerIn:parent;visible:!list.count&&!studio.shortcuts;color:theme.secondaryForeground;text:studio.log?"No notifications yet":studio.clipboard?"Copy or cut files to begin":"Save a name above to get started"}
++            delegate:RowLayout {
++                required property var modelData
++                required property int index
++                width:list.width-10
++                Label {
++                    Layout.fillWidth:true;textFormat:Text.PlainText;elide:Text.ElideMiddle
++                    text:studio.clipboard?(modelData.cut?"Cut  ·  ":"Copy  ·  ")+modelData.paths.join(", "):String(modelData)+(studio.actions?"   ·   "+studio.host.userActions[modelData]:"")
++                }
++                Button {
++                    visible:!studio.log
++                    text:studio.workspace?"Open":studio.actions?"Run…":modelData?.cut?"Move…":"Copy"
++                    onClicked:{
++                        if(studio.workspace){studio.close();studio.host.loadWorkspace(modelData);return}
++                        confirm.entry=modelData
++                        if(studio.actions||modelData.cut)confirm.open()
++                        else confirm.execute()
++                    }
++                }
++                Button {text:"×";onClicked:{
++                    if(studio.clipboard)studio.host.clips=studio.host.clips.filter((_,i)=>i!==index)
++                    else if(studio.log)studio.host.notices=studio.host.notices.filter((_,i)=>i!==index)
++                    else {const key=studio.workspace?"workspaces":"userActions";let data=JSON.parse(studio.host.prefs[key]);delete data[modelData];studio.host.prefs[key]=JSON.stringify(data)}
++                }}
++            }
++        }
++    }
++    Dialog {
++        id:confirm
++        property var entry
++        modal:true;anchors.centerIn:parent
++        title:studio.actions?"Run custom action?":"Move these files?"
++        width:studio.width-72
++        standardButtons:Dialog.Ok|Dialog.Cancel
++        Label {width:parent.width;textFormat:Text.PlainText;wrapMode:Text.WrapAnywhere;text:studio.actions?(studio.host.userActions[confirm.entry]||"")+"\n"+studio.selection.slice(0,4).join("\n"):"Move to "+dest.currentText}
++        function execute(){
++            if(studio.actions)workflow.scan(studio,{mode:"Run",command:studio.host.userActions[entry],paths:studio.selection,root:studio.folder})
++            else if(dest.currentText){studio.host.activePane.paneFileOps.sendToPane(entry.paths,dest.currentText,entry.cut);studio.close()}
++        }
++        onAccepted:execute()
++    }
++}
+diff --git i/src/TerminalDock.qml w/src/TerminalDock.qml
+new file mode 100644
+index 0000000..7e454fc
+--- /dev/null
++++ w/src/TerminalDock.qml
+@@ -0,0 +1,68 @@
++import QtQuick
++import QtQuick.Controls
++import QtQuick.Layouts
++FocusScope {
++    id:dock
++    required property var host
++    readonly property string folder:host.activePane?.paneBackend?.path||""
++    property var sessions: ({})
++    property var shell:null
++    property string error:""
++    function follow(){
++        if(!visible)return
++        shell=null
++        if(!folder.startsWith("/")){error="Open a local folder";return}
++        if(!sessions[folder]){
++            if(Object.keys(sessions).length>=8){error="Eight shell sessions open. Close a session first.";return}
++            const s=workflow.createShell(dock)
++            if(!s.start(folder)){error="Could not start shell";s.deleteLater();return}
++            sessions[folder]=s
++        }
++        shell=sessions[folder]
++        shell.resize(Math.floor(output.height/metrics.lineSpacing),Math.floor(output.width/metrics.advanceWidth("M")))
++    }
++    onVisibleChanged:if(visible){Qt.callLater(follow);forceActiveFocus()}
++    onFolderChanged:if(visible)Qt.callLater(follow)
++    Rectangle {anchors.fill:parent;color:theme.background;border.color:Qt.alpha(theme.foreground,.2)}
++    FontMetrics {id:metrics;font:output.font}
++    RowLayout {
++        id:head
++        anchors.left:parent.left;anchors.right:parent.right
++        Label {text:"  Terminal  ·  "+dock.folder;textFormat:Text.PlainText;elide:Text.ElideMiddle;Layout.fillWidth:true;color:theme.accent}
++        Button {text:"End shell";enabled:!!dock.shell;onClicked:endShell.open()}
++        Button {text:"Hide · F9";onClicked:host.act("Terminal panel")}
++    }
++    Dialog {
++        id:endShell
++        title:"End this shell and its jobs?"
++        modal:true
++        anchors.centerIn:parent
++        standardButtons:Dialog.Yes|Dialog.No
++        onAccepted:{const s=dock.shell;delete dock.sessions[dock.folder];dock.shell=null;s.deleteLater();host.act("Terminal panel")}
++    }
++    Text {
++        id:output
++        anchors {left:parent.left;right:parent.right;top:head.bottom;bottom:parent.bottom;margins:8}
++        color:theme.foreground;font.family:theme.fontFamily;font.pixelSize:14
++        textFormat:Text.PlainText;clip:true
++        text:dock.shell?.text||dock.error
++        onWidthChanged:resizeTimer.restart()
++        onHeightChanged:resizeTimer.restart()
++        Timer {id:resizeTimer;interval:120;onTriggered:dock.follow()}
++        Rectangle {
++            visible:dock.activeFocus && !!dock.shell
++            color:Qt.alpha(theme.accent,.65)
++            width:metrics.advanceWidth("M");height:metrics.lineSpacing
++            x:(dock.shell?.column||0)*width;y:(dock.shell?.line||0)*height
++        }
++        TapHandler {onTapped:dock.forceActiveFocus()}
++    }
++    Keys.onShortcutOverride:e=>e.accepted=true
++    Keys.onPressed:e=>{
++        e.accepted=true
++        if(e.key===Qt.Key_F9){host.act("Terminal panel");return}
++        const keys=({[Qt.Key_Return]:"\r",[Qt.Key_Enter]:"\r",[Qt.Key_Backspace]:"\x7f",[Qt.Key_Tab]:"\t",[Qt.Key_Escape]:"\x1b",[Qt.Key_Up]:"\x1b[A",[Qt.Key_Down]:"\x1b[B",[Qt.Key_Left]:"\x1b[D",[Qt.Key_Right]:"\x1b[C",[Qt.Key_Delete]:"\x1b[3~",[Qt.Key_Home]:"\x1b[H",[Qt.Key_End]:"\x1b[F"})
++        const ctrl=(e.modifiers&Qt.ControlModifier)&&e.key>=65&&e.key<=90
++        if(shell)shell.send(ctrl?String.fromCharCode(e.key-64):keys[e.key]||e.text)
++    }
++}
+diff --git i/src/ViewButtons.qml w/src/ViewButtons.qml
+index f8225e2..6cdc453 100644
+--- i/src/ViewButtons.qml
++++ w/src/ViewButtons.qml
+@@ -101,10 +101,10 @@ Row {
+         glyphSize: 13
+         implicitWidth: buttons.buttonSize
+         implicitHeight: buttons.buttonSize
+-        glyph: buttons.pane.viewMode
++        glyph: buttons.pane?.viewMode||"grid"
+         // Names what a click does, like the buttons beside it.
+-        text: buttons.pane.viewMode === "columns" ? qsTr("Show as list")
+-            : buttons.pane.viewMode === "list" ? qsTr("Show as grid")
++        text: buttons.pane?.viewMode === "columns" ? qsTr("Show as list")
++            : buttons.pane?.viewMode === "list" ? qsTr("Show as grid")
+             : qsTr("Show as columns")
+         onClicked: buttons.pane.cycleView()
+     }
+@@ -115,8 +115,8 @@ Row {
+         implicitWidth: buttons.buttonSize
+         implicitHeight: buttons.buttonSize
+         // Shows the order in use, and says it on hover.
+-        glyph: buttons.pane.currentSort.glyph
+-        text: buttons.pane.currentSort.tip
++        glyph: buttons.pane?.currentSort?.glyph||"sort-name"
++        text: buttons.pane?.currentSort?.tip||""
+         active: !!sortMenuLoader.item && sortMenuLoader.item.visible
+         // A second click closes it.
+         onClicked: {
 diff --git i/src/WorkflowPanel.qml w/src/WorkflowPanel.qml
 new file mode 100644
-index 0000000..975c167
+index 0000000..81937cf
 --- /dev/null
 +++ w/src/WorkflowPanel.qml
-@@ -0,0 +1,229 @@
+@@ -0,0 +1,233 @@
 +import QtQuick
 +import QtQuick.Controls
 +import QtQuick.Layouts
@@ -2524,6 +3417,7 @@ index 0000000..975c167
 +        spacing: 10
 +        RowLayout {
 +            Label { Layout.fillWidth: true; text: hub.toolName; font.pixelSize: 22; font.bold: true }
++            Button {visible:hub.toolName==="Properties"; text:"Advanced";onClicked:{const p=hub.paths[0],source=hub.sourcePane;hub.close();hub.host.showFilesTool("Advanced properties",source,p)}}
 +            ToolButton { text: "×"; Accessible.name: "Close"; onClicked: hub.close() }
 +        }
 +        Loader {
@@ -2678,21 +3572,24 @@ index 0000000..975c167
 +                            required property var modelData
 +                            readonly property var ops: modelData?.paneFileOps
 +                            Layout.fillWidth: true
-+                            visible: !!ops && (!!ops.busy || !!ops.queued)
++                            visible: !!ops && (!!ops.busy || !!ops.queued || !!ops.retryable)
 +                            Label { textFormat: Text.PlainText; text: group.modelData?.paneBackend?.path || ""; elide: Text.ElideMiddle; Layout.fillWidth: true; color: theme.accent }
 +                            RowLayout {
 +                                visible: !!group.ops?.busy
 +                                Label { text: group.ops?.busy || ""; textFormat: Text.PlainText; wrapMode: Text.Wrap; Layout.fillWidth: true }
++                                Button {visible:!!group.ops?.transferring;text:group.ops?.paused?"Resume":"Pause";onClicked:group.ops.pauseTransfer(!group.ops.paused)}
 +                                Button { text: "Cancel"; onClicked: group.ops.cancel() }
 +                            }
++                            Button {visible:!!group.ops?.retryable;enabled:!group.ops?.busy;text:"Retry unfinished transfer";onClicked:group.ops.retryTransfer()}
 +                            ProgressBar { visible: !!group.ops?.busy; Layout.fillWidth:true; indeterminate: (group.ops?.progress ?? -1)<0; value: Math.max(0,group.ops?.progress || 0) }
-+                            Caption { visible: !!group.ops?.bytesPerSecond; text: Format.size(group.ops?.bytesPerSecond || 0)+"/s" }
++                            Caption { visible: !!group.ops?.bytesPerSecond; text: Format.size(group.ops?.bytesPerSecond || 0)+"/s"+(group.ops?.eta>=0 ? " · about "+group.ops.eta+" s left":"") }
 +                            Repeater {
 +                                model: group.ops?.queue || []
 +                                RowLayout {
 +                                    required property int index
 +                                    required property string modelData
 +                                    Caption { text: "Queued · "+parent.modelData; elide: Text.ElideMiddle; maximumLineCount: 1 }
++                                    Button {visible:parent.index>0;text:"↑";onClicked:group.ops.prioritize(parent.index)}
 +                                    Button { text: "Remove"; onClicked: group.ops.dequeue(parent.index) }
 +                                }
 +                            }
@@ -2720,8 +3617,45 @@ index 0000000..975c167
 +        }
 +    }
 +}
+diff --git i/src/backend.cpp w/src/backend.cpp
+index 0f160ed..6a91d0b 100644
+--- i/src/backend.cpp
++++ w/src/backend.cpp
+@@ -441,6 +441,15 @@ void Backend::goUp() {
+ 
+ // A folder in the history that's gone (deleted, or on a machine that went
+ // away) is said in the window, and the history stays on the folder shown.
++void Backend::jump(int delta) {
++    const int dest=m_index+delta;
++    if(dest<0 || dest>=m_history.size() || !delta)return;
++    const int previous=m_index;
++    m_index=dest;
++    if(!go(m_history.at(dest),false))m_index=previous;
++    emit historyChanged();
++}
++
+ void Backend::back() {
+     if (!canBack())
+         return;
+diff --git i/src/backend.h w/src/backend.h
+index c07cb1d..2968871 100644
+--- i/src/backend.h
++++ w/src/backend.h
+@@ -94,6 +94,12 @@ public:
+     Q_INVOKABLE void navigate(const QString &path, bool selectFirst = true);
+     Q_INVOKABLE void open(const QString &path);
+     Q_INVOKABLE void goUp();
++    Q_INVOKABLE QStringList trail(bool forward) const {
++        QStringList out;
++        for(int i=m_index+(forward?1:-1);i>=0 && i<m_history.size();i+=forward?1:-1)out<<m_history[i];
++        return out;
++    }
++    Q_INVOKABLE void jump(int delta);
+     Q_INVOKABLE void back();
+     Q_INVOKABLE void forward();
+     // Runs a plugin's action on the paths, sent to `target` (an item's id)
 diff --git i/src/fileops.cpp w/src/fileops.cpp
-index 3b95872..66c4ce7 100644
+index 3b95872..231c514 100644
 --- i/src/fileops.cpp
 +++ w/src/fileops.cpp
 @@ -5,6 +5,7 @@
@@ -2732,7 +3666,124 @@ index 3b95872..66c4ce7 100644
  #include <QDir>
  #include <QEventLoopLocker>
  #include <QFileInfo>
-@@ -825,6 +826,14 @@ QStringList FileOps::transfer(const QStringList &paths, const QString &folder, M
+@@ -80,6 +81,7 @@ FileOps::FileOps(QObject *parent) : QObject(parent) {
+ }
+ 
+ FileOps::~FileOps() {
++    if(m_job)m_job->paused=false;
+     s_everyone.removeOne(this);
+     s_working -= int(m_sideWork.size());
+     release();
+@@ -87,6 +89,7 @@ FileOps::~FileOps() {
+ }
+ 
+ void FileOps::deleteWhenDone() {
++    pauseTransfer(false);
+     // Checked once each piece of work has finished, and what it went on
+     // to (an extraction placing what it unpacked) has started.
+     connect(this, &FileOps::busyChanged, this, &FileOps::deleteIfDone, Qt::QueuedConnection);
+@@ -264,7 +267,7 @@ static bool copyFile(const QString &from, const QString &to, FileOps::Job *job,
+     // An open that waits would hold a pipe nobody writes to, or a file another program holds a lease on, out of Stop's reach; the lease is asked for again until it's given up.
+     int source;
+     while ((source = ::open(QFile::encodeName(from).constData(), O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0
+-           && errno == EWOULDBLOCK && !(job && job->cancelled))
++           && errno == EWOULDBLOCK && !(job && job->stopped()))
+         ::usleep(stopCheckMs * 1000);
+     if (source < 0 || !in.open(source, QIODevice::ReadOnly, QFileDevice::AutoCloseHandle)
+         || !out.open(QIODevice::WriteOnly | QIODevice::NewOnly, in.permissions()))
+@@ -272,7 +275,7 @@ static bool copyFile(const QString &from, const QString &to, FileOps::Job *job,
+     bool kernel = true, ok = true;
+     QByteArray buffer;
+     for (;;) {
+-        if (job && job->cancelled) {
++        if (job && job->stopped()) {
+             ok = false;
+             break;
+         }
+@@ -394,7 +397,7 @@ bool FileOps::copyRecursively(const QString &from, const QString &to, QString *e
+     if (!info.isDir()) {
+         if (!copyFile(from, to, job, known && S_ISREG(was.st_mode) ? &was.st_mtim : nullptr)) {
+             // Stopped when asked: that's not a problem to report.
+-            if (!job || !job->cancelled)
++            if (!job || !job->stopped())
+                 *error = QObject::tr("Couldn't copy %1.").arg(info.fileName());
+             return false;
+         }
+@@ -442,7 +445,7 @@ bool FileOps::copyRecursively(const QString &from, const QString &to, QString *e
+     if (counter)
+         counter->total = entries.size();
+     for (const QFileInfo &entry : entries) {
+-        if ((job && job->cancelled)
++        if ((job && job->stopped())
+             || !copyRecursively(entry.filePath(), QDir(to).filePath(entry.fileName()), error, move, job, nullptr,
+                                 moved ? &inside : nullptr)) {
+             partly();
+@@ -512,7 +515,7 @@ static void eachOutermost(const QStringList &paths, FileOps::Job &job, Each each
+     const QStringList outer = outermost(paths);
+     job.total = outer.size();
+     for (const QString &path : outer) {
+-        if (job.cancelled)
++        if (job.stopped())
+             break;
+         each(path);
+         ++job.done;
+@@ -570,7 +573,7 @@ static qint64 measureBytes(const QString &path, const FileOps::Job *job) {
+     qint64 total = 0;
+     QList<QByteArray> stack{root};
+     while (!stack.isEmpty()) {
+-        if (job && job->cancelled)
++        if (job && job->stopped())
+             return 0;
+         const QByteArray dirPath = stack.takeLast();
+         DIR *dir = ::opendir(dirPath.constData());
+@@ -578,7 +581,7 @@ static qint64 measureBytes(const QString &path, const FileOps::Job *job) {
+             continue;
+         const int fd = ::dirfd(dir);
+         while (dirent *entry = ::readdir(dir)) {
+-            if (job && job->cancelled)
++            if (job && job->stopped())
+                 break;
+             const char *name = entry->d_name;
+             if (name[0] == '.' && (name[1] == '\0' || (name[1] == '.' && name[2] == '\0')))
+@@ -624,7 +627,7 @@ static bool put(const QString &from, const QString &to, bool move, QString *erro
+         if (prev == 0 && job->bytes.load() == 0 && isFolder(from))
+             job->totalBytes = -1;
+         const qint64 bytes = measureBytes(from, job);
+-        if (job->cancelled)
++        if (job->stopped())
+             return false;
+         job->totalBytes = (prev > 0 ? prev : 0) + bytes;
+     }
+@@ -708,7 +711,7 @@ static bool merge(const QString &from, const QString &to, bool move, QString *er
+     const bool known = ::lstat(QFile::encodeName(from).constData(), &before) == 0;
+     const auto entries = QDir(from).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
+     for (const QFileInfo &entry : entries) {
+-        if (job && job->cancelled)
++        if (job && job->stopped())
+             return false;
+         const QString there = QDir(to).filePath(entry.fileName());
+         const bool occupied = taken(there);
+@@ -806,16 +809,16 @@ QStringList FileOps::transfer(const QStringList &paths, const QString &folder, M
+                 job->totalBytes = -1;
+             qint64 bytes = 0;
+             for (const QString &path : toMeasure) {
+-                if (job->cancelled)
++                if (job->stopped())
+                     break;
+                 bytes += measureBytes(path, job);
+             }
+-            if (!job->cancelled)
++            if (!job->stopped())
+                 job->totalBytes = bytes;
+         }
+     }
+     for (const QString &path : outer) {
+-        if (job && job->cancelled)
++        if (job && job->stopped())
+             break;
+         const QFileInfo info(path);
+         if (!info.exists() && !info.isSymLink()) {
+@@ -825,6 +828,14 @@ QStringList FileOps::transfer(const QStringList &paths, const QString &folder, M
          const bool move = mode == Move || (mode == Drop && sameDrive(path, target));
          const bool measured = !job || measuredPaths.contains(path);
          QString name = info.fileName();
@@ -2747,7 +3798,7 @@ index 3b95872..66c4ce7 100644
          const QString there = QDir(target).filePath(name);
          // Moving something into the folder it's already in does nothing.
          if (move && sameItem(path, there)) {
-@@ -880,6 +889,14 @@ QStringList FileOps::transfer(const QStringList &paths, const QString &folder, M
+@@ -880,6 +891,14 @@ QStringList FileOps::transfer(const QStringList &paths, const QString &folder, M
      return made;
  }
  
@@ -2762,7 +3813,7 @@ index 3b95872..66c4ce7 100644
  void FileOps::paste(const QString &folder) {
      bool cut = false;
      const QStringList paths = pathsFrom(QGuiApplication::clipboard()->mimeData(), &cut);
-@@ -1093,7 +1110,15 @@ bool FileOps::inBackground(const std::function<QString(const Job &)> &label, Wor
+@@ -1093,7 +1112,15 @@ bool FileOps::inBackground(const std::function<QString(const Job &)> &label, Wor
      auto *watcher = new QFutureWatcher<std::invoke_result_t<Work, Job &>>(this);
      // How far it's got, a few times a second.
      auto *timer = new QTimer(watcher);
@@ -2774,20 +3825,57 @@ index 3b95872..66c4ce7 100644
 +            const auto bytes = job->bytes.load();
 +            const auto rate = qMax<qint64>(0, (bytes-previous)*1000/sample.restart());
 +            previous = bytes;
-+            if (rate != m_rate) { m_rate = rate; emit rateChanged(); }
++            m_rate = rate; emit rateChanged();
 +        }
          setBusy(label(*job));
          setProgress(jobProgress(*job));
      });
-@@ -1103,6 +1128,7 @@ bool FileOps::inBackground(const std::function<QString(const Job &)> &label, Wor
+@@ -1103,8 +1130,11 @@ bool FileOps::inBackground(const std::function<QString(const Job &)> &label, Wor
      auto running = std::make_shared<QEventLoopLocker>();
      connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, timer, job, running, done = std::move(done)] {
          timer->stop();
 +        if (m_rate) { m_rate = 0; emit rateChanged(); }
          watcher->deleteLater();
          m_job.reset();
++        m_transfer=false;
++        emit transferState();
          m_activePaths.clear();
-@@ -1266,17 +1292,36 @@ QVariantMap FileOps::clash() const {
+         release();
+         setProgress(-1);
+@@ -1142,6 +1172,32 @@ bool FileOps::runBeside(const QStringList &paths, Work work, Done done) {
+     return true;
+ }
+ 
++QVariantMap FileOps::clipboardFiles() const {
++    bool cut=false;
++    const auto paths=pathsFrom(QGuiApplication::clipboard()->mimeData(),&cut);
++    return {{"paths",paths},{"cut",cut}};
++}
++
++void FileOps::pauseTransfer(bool pause) {
++    if(!transferring())return;
++    m_job->paused=pause;
++    emit transferState();
++}
++
++void FileOps::prioritize(int i) {
++    if(i<=0 || i>=m_queue.size())return;
++    m_queue.move(i,i-1);
++    emit queuedChanged();
++}
++
++void FileOps::retryTransfer() {
++    if(!m_retry || m_job)return;
++    const auto next=*m_retry;
++    m_retry.reset();
++    emit transferState();
++    transferOrQueue(next.paths,next.folder,next.mode,false);
++}
++
+ void FileOps::cancel() {
+     if (m_job)
+         m_job->cancelled = true;
+@@ -1266,17 +1322,36 @@ QVariantMap FileOps::clash() const {
      const auto &[path, into] = m_pending->clashing.at(m_pending->choices.size());
      const QString there = QDir(into).filePath(QFileInfo(path).fileName());
      const QString folder = QFileInfo(into).fileName();
@@ -2826,7 +3914,41 @@ index 3b95872..66c4ce7 100644
      do
          pending.choices.insert(pending.clashing.at(pending.choices.size()).first, answer);
      while (forAll && pending.choices.size() < pending.clashing.size());
-@@ -2187,6 +2232,54 @@ void FileOps::emptyTrash() {
+@@ -1319,7 +1394,7 @@ void FileOps::startTransfer(const QStringList &paths, const QString &folder, Mod
+     const bool moving = mode == Move || (mode == Drop && sameDrive(paths.first(), folder));
+     const QString name = QFileInfo(paths.first()).fileName();
+     const int count = paths.size();
+-    inBackground(
++    const bool started=inBackground(
+         [=](const Job &job) {
+             const auto bytes = [](qint64 n) { return QLocale().formattedDataSize(n, 1, QLocale::DataSizeSIFormat); };
+             const qint64 totalBytes = job.totalBytes.load();
+@@ -1347,7 +1422,15 @@ void FileOps::startTransfer(const QStringList &paths, const QString &folder, Mod
+             result.made = transfer(paths, folder, mode, &result.error, choices, &job, &result.steps);
+             return result;
+         },
+-        [this, paths, folder, releaseClipboard, duplicating, moving, name](const Outcome &result, const Job &job) {
++        [this, paths, folder, releaseClipboard, duplicating, moving, name, mode](const Outcome &result, const Job &job) {
++            if(!result.error.isEmpty() || job.cancelled){
++                QStringList remaining;
++                for(const auto &path:paths)
++                    if(taken(path) && !result.made.contains(QFileInfo(path).fileName()))remaining<<path;
++                if(!remaining.isEmpty())m_retry=Queued{remaining,folder,mode,false,name};
++                emit transferState();
++                emit transferNotice(job.cancelled ? "Stopped · "+name : result.error);
++            } else if(!result.made.isEmpty())emit transferNotice("Completed · "+name+" → "+folder);
+             // Only the cut that was pasted is let go of; something copied
+             // while it moved stays on the clipboard.
+             bool cut = false;
+@@ -1365,6 +1448,7 @@ void FileOps::startTransfer(const QStringList &paths, const QString &folder, Mod
+                 emit done(folder, result.made.first());
+         },
+         Lane::Files, transferPaths(paths, folder));
++    if(started){m_transfer=true;emit transferState();}
+ }
+ 
+ void FileOps::duplicate(const QString &path) {
+@@ -2187,6 +2271,54 @@ void FileOps::emptyTrash() {
          });
  }
  
@@ -2881,7 +4003,13 @@ index 3b95872..66c4ce7 100644
  QString FileOps::rename(const QString &path, const QString &name) {
      const QString clean = name.trimmed();
      const QFileInfo info(path);
-@@ -2255,6 +2348,8 @@ void FileOps::remember(const Change &change) {
+@@ -2252,9 +2384,14 @@ static void keep(QList<FileOps::Change> &list, const FileOps::Change &change) {
+ }
+ 
+ void FileOps::remember(const Change &change) {
++    for(const auto &step:change.steps)
++        if(!step.trash && !step.folder && !step.other.isEmpty() && !step.path.isEmpty())
++            for(auto *ops:s_everyone)emit ops->relocated(step.other,step.path);
      keep(s_undo, change);
      s_redo.clear();
      tellEveryone();
@@ -2890,19 +4018,42 @@ index 3b95872..66c4ce7 100644
  }
  
  void FileOps::renumber(const Job &job) {
+@@ -2516,6 +2653,9 @@ void FileOps::step(bool undoing) {
+                 sayStopped(job);
+             else
+                 emit notice(didMessage(change, undoing));
++            for(const auto &step:result.steps.mid(result.left))
++                if(!step.trash && !step.folder && !step.other.isEmpty() && !step.path.isEmpty())
++                    for(auto *ops:s_everyone)emit ops->relocated(step.other,step.path);
+             // A rename undone or redone moves the item back or on again;
+             // each flipped step is now at `path`, from `other`.
+             if (change.kind == Renaming)
 diff --git i/src/fileops.h w/src/fileops.h
-index c115212..a3dfdf1 100644
+index c115212..63b4d28 100644
 --- i/src/fileops.h
 +++ w/src/fileops.h
-@@ -25,6 +25,7 @@ class QMimeData;
+@@ -6,6 +6,7 @@
+ #include <QSet>
+ #include <QStringList>
+ #include <QTimer>
++#include <thread>
+ #include <QUrl>
+ #include <QVariantList>
+ #include <atomic>
+@@ -24,7 +25,12 @@ class QMimeData;
+ // replaced goes to the trash. What's done can be undone, and redone.
  class FileOps : public QObject {
      Q_OBJECT
++    Q_PROPERTY(bool paused READ paused NOTIFY transferState)
++    Q_PROPERTY(bool retryable READ retryable NOTIFY transferState)
++    Q_PROPERTY(bool transferring READ transferring NOTIFY transferState)
++    Q_PROPERTY(int eta READ eta NOTIFY rateChanged)
      Q_PROPERTY(QString busy READ busy NOTIFY busyChanged)
 +    Q_PROPERTY(qint64 bytesPerSecond READ bytesPerSecond NOTIFY rateChanged)
      Q_PROPERTY(qreal progress READ progress NOTIFY progressChanged)
      Q_PROPERTY(bool canPaste READ canPaste NOTIFY clipboardChanged)
      Q_PROPERTY(int cutCount READ cutCount NOTIFY clipboardChanged)
-@@ -48,6 +49,9 @@ public:
+@@ -48,6 +54,9 @@ public:
      QString dropHint() const { return m_dropHint; }
      // How far the work under way has got (0..1), or -1 when there is no
      // known fraction yet (idle, measuring folders, or open-ended work).
@@ -2912,7 +4063,19 @@ index c115212..a3dfdf1 100644
      qreal progress() const { return m_progress; }
      bool canPaste() const;
      // How many items the clipboard holds cut, and whether `path` is one or inside one, which the views draw dimmer.
-@@ -113,6 +117,7 @@ public:
+@@ -57,6 +66,11 @@ public:
+     // How far a piece of work has got, and whether it's been asked to stop:
+     // the worker counts and checks, the UI thread shows and asks.
+     struct Job {
++        std::atomic<bool> paused=false;
++        bool stopped() const {
++            while(paused && !cancelled)std::this_thread::sleep_for(std::chrono::milliseconds(60));
++            return cancelled;
++        }
+         std::atomic<bool> cancelled = false;
+         std::atomic<int> done = 0, total = 0;
+         // Bytes copied so far, and total bytes to copy (-1 while measuring
+@@ -113,6 +127,7 @@ public:
      Q_INVOKABLE void copy(const QStringList &paths);
      Q_INVOKABLE void cut(const QStringList &paths);
      Q_INVOKABLE void yank(const QStringList &paths);
@@ -2920,7 +4083,22 @@ index c115212..a3dfdf1 100644
      Q_INVOKABLE void paste(const QString &folder);
      // Files dropped on a folder: moved when they're on the same drive,
      // copied from another drive, or as Ctrl (copy) and Shift (move) say.
-@@ -323,7 +328,14 @@ public:
+@@ -217,6 +232,14 @@ public:
+ 
+     // Stops the work under way at the next file; what's done stays done.
+     // What waits behind it still goes ahead: each is let go of on its own.
++    bool paused() const {return m_job && m_job->paused;}
++    bool transferring() const {return m_transfer && m_job;}
++    bool retryable() const {return m_retry.has_value();}
++    int eta() const {return m_rate>0 && m_job && m_job->totalBytes>0 ? int(qMax<qint64>(0,m_job->totalBytes-m_job->bytes)/m_rate) : -1;}
++    Q_INVOKABLE void pauseTransfer(bool pause);
++    Q_INVOKABLE void retryTransfer();
++    Q_INVOKABLE void prioritize(int index);
++    Q_INVOKABLE QVariantMap clipboardFiles() const;
+     Q_INVOKABLE void cancel();
+     // Lets go of the copy or move at `index` of the queue, before it starts.
+     Q_INVOKABLE void dequeue(int index);
+@@ -323,7 +346,14 @@ public:
      // What to do when a name is taken: put it beside under a "(copy)" name,
      // leave it, or replace what's there (sending that to the trash), which
      // for a folder onto a folder merges them, each clash inside replaced.
@@ -2936,15 +4114,19 @@ index c115212..a3dfdf1 100644
      // The paths whose names are taken in `folder`, which would clash.
      static QStringList clashes(const QStringList &paths, const QString &folder);
      // Copies or moves each path into `folder`, a clash as `choices` says
-@@ -335,6 +347,7 @@ public:
+@@ -334,7 +364,11 @@ public:
+                                 QList<Step> *steps = nullptr);
  
  signals:
++    void transferState();
++    void relocated(const QString &before,const QString &after);
++    void transferNotice(const QString &message);
      void busyChanged();
 +    void rateChanged();
      void progressChanged();
      void jobFinished();
      void clipboardChanged();
-@@ -351,6 +364,7 @@ signals:
+@@ -351,6 +385,7 @@ signals:
      void activateRequested();
      void clashChanged();
      void historyChanged();
@@ -2952,7 +4134,7 @@ index c115212..a3dfdf1 100644
      void queuedChanged();
      void dropHintChanged();
      // A drive mounted at `root` is about to be changed: whatever shows a
-@@ -433,6 +447,7 @@ private:
+@@ -433,6 +468,7 @@ private:
      void sayStopped(const Job &job);
  
      QString m_busy;
@@ -2960,6 +4142,15 @@ index c115212..a3dfdf1 100644
      qreal m_progress = -1;
      struct Queued {
          QStringList paths;
+@@ -441,6 +477,8 @@ private:
+         bool releaseClipboard;
+         QString label;
+     };
++    std::optional<Queued> m_retry;
++    bool m_transfer=false;
+     QList<Queued> m_queue;
+     std::optional<QEventLoopLocker> m_queueLock;
+     // The drag held over a folder, for dropHint.
 diff --git i/src/foldermodel.cpp w/src/foldermodel.cpp
 index 4ea19d0..869953c 100644
 --- i/src/foldermodel.cpp
@@ -3087,6 +4278,129 @@ index 7b111bc..5ce9c4c 100644
      FileManager1::registerOn(windows);
  
      return app.exec();
+diff --git i/src/panelshell.cpp w/src/panelshell.cpp
+new file mode 100644
+index 0000000..ca82970
+--- /dev/null
++++ w/src/panelshell.cpp
+@@ -0,0 +1,83 @@
++#include "panelshell.h"
++#include "workflow.h"
++#include <QSocketNotifier>
++#include <QFileInfo>
++#include <QUrl>
++#include <QStandardPaths>
++#include <fcntl.h>
++#include <sys/ioctl.h>
++#include <unistd.h>
++
++QString Workflow::url(const QString &path) const {return QUrl::fromLocalFile(path).toString(QUrl::FullyEncoded);}
++void Workflow::notify(const QString &text) {
++    const auto program=QStandardPaths::findExecutable("notify-send");
++    if(!program.isEmpty()) QProcess::startDetached(program,{"--app-name=Folio+","--","Folio+",text});
++}
++QObject *Workflow::createShell(QObject *parent) {return new PanelShell(parent);}
++PanelShell::~PanelShell(){
++    if(fd>=0)::close(fd);
++    if(process.state()!=QProcess::NotRunning){process.kill();process.waitForFinished(500);}
++    if(term)vterm_free(term);
++}
++bool PanelShell::start(const QString &path) {
++    if(term || !QFileInfo(path).isDir())return false;
++    fd=posix_openpt(O_RDWR|O_NOCTTY|O_CLOEXEC|O_NONBLOCK);
++    if(fd<0 || grantpt(fd) || unlockpt(fd))return false;
++    char name[128];
++    if(ptsname_r(fd,name,sizeof name))return false;
++    const int slave=::open(name,O_RDWR|O_NOCTTY|O_CLOEXEC);
++    if(slave<0)return false;
++    process.setProcessChannelMode(QProcess::ForwardedChannels);
++    process.setInputChannelMode(QProcess::ForwardedInputChannel);
++    process.setWorkingDirectory(path);
++    auto env=QProcessEnvironment::systemEnvironment();
++    env.insert("TERM","xterm-256color");
++    env.remove("FOLIO_WORKSPACE");
++    process.setProcessEnvironment(env);
++    process.setChildProcessModifier([slave]{
++        if(setsid()<0 || ioctl(slave,TIOCSCTTY,0)<0)_exit(126);
++        for(int i=0;i<3;++i)if(dup2(slave,i)<0)_exit(126);
++    });
++    term=vterm_new(rows,cols);
++    vterm_set_utf8(term,1);
++    vterm_screen_reset(vterm_obtain_screen(term),1);
++    resize(rows,cols);
++    auto shell=env.value("SHELL");
++    if(!shell.startsWith('/') || !QFileInfo(shell).isExecutable())shell="/bin/bash";
++    process.start(shell,{"-i"});
++    const bool started=process.waitForStarted(1500);
++    ::close(slave);
++    if(!started)return false;
++    auto *watch=new QSocketNotifier(fd,QSocketNotifier::Read,this);
++    connect(watch,&QSocketNotifier::activated,this,[this,watch]{
++        char buf[8192];
++        for(int i=0;i<16;i++){
++            auto n=::read(fd,buf,sizeof buf);
++            if(n<=0){if(!n || errno==EIO)watch->setEnabled(false);break;}
++            vterm_input_write(term,buf,n);
++            while(auto count=vterm_output_read(term,buf,sizeof buf))::write(fd,buf,count);
++        }
++        render();
++    });
++    connect(&process,&QProcess::finished,this,[this]{contents+="\n[Shell exited]";emit updated();});
++    return true;
++}
++void PanelShell::send(const QString &keys){
++    auto bytes=keys.toUtf8();
++    if(fd>=0 && !bytes.isEmpty())::write(fd,bytes.constData(),bytes.size());
++}
++void PanelShell::resize(int r,int c){
++    if(!term)return;
++    rows=qBound(3,r,80);cols=qBound(12,c,400);
++    winsize size{(unsigned short)rows,(unsigned short)cols,0,0};
++    ioctl(fd,TIOCSWINSZ,&size);
++    vterm_set_size(term,rows,cols);
++    render();
++}
++void PanelShell::render(){
++    QByteArray bytes(rows*cols*24+rows,0);
++    auto n=vterm_screen_get_text(vterm_obtain_screen(term),bytes.data(),bytes.size(),{0,rows,0,cols});
++    contents=QString::fromUtf8(bytes.constData(),n);
++    vterm_state_get_cursorpos(vterm_obtain_state(term),&cursor);
++    emit updated();
++}
+diff --git i/src/panelshell.h w/src/panelshell.h
+new file mode 100644
+index 0000000..f70519b
+--- /dev/null
++++ w/src/panelshell.h
+@@ -0,0 +1,28 @@
++#pragma once
++#include <QObject>
++#include <QProcess>
++#include <vterm.h>
++class PanelShell final: public QObject {
++    Q_OBJECT
++    Q_PROPERTY(QString text READ text NOTIFY updated)
++    Q_PROPERTY(int line READ line NOTIFY updated)
++    Q_PROPERTY(int column READ column NOTIFY updated)
++public:
++    explicit PanelShell(QObject *parent):QObject(parent){}
++    ~PanelShell() override;
++    Q_INVOKABLE bool start(const QString &directory);
++    Q_INVOKABLE void send(const QString &keys);
++    Q_INVOKABLE void resize(int rows,int cols);
++    QString text() const {return contents;}
++    int line() const {return cursor.row;}
++    int column() const {return cursor.col;}
++signals:
++    void updated();
++private:
++    int fd=-1,rows=12,cols=80;
++    VTerm *term=nullptr;
++    VTermPos cursor{};
++    QProcess process;
++    QString contents;
++    void render();
++};
 diff --git i/src/places.cpp w/src/places.cpp
 index 5baccd1..0c762b4 100644
 --- i/src/places.cpp
@@ -3146,10 +4460,10 @@ index f1b9184..5ac5d0b 100644
          QString filesystem;
 diff --git i/src/powerworker.h w/src/powerworker.h
 new file mode 100644
-index 0000000..e76f31e
+index 0000000..18f5618
 --- /dev/null
 +++ w/src/powerworker.h
-@@ -0,0 +1,184 @@
+@@ -0,0 +1,339 @@
 +#pragma once
 +// Executed with python -I. Requests arrive on stdin, never through a shell.
 +static constexpr auto powerWorker = R"PY(
@@ -3173,6 +4487,152 @@ index 0000000..e76f31e
 +        for chunk in iter(lambda:f.read(1024*1024),b''):h.update(chunk)
 +        if identity(os.fstat(f.fileno()))==identity(s):return h.hexdigest()
 +def run():
++    limit=q.get("limit",500)
++    if mode=='Tools':
++        for title,apps,package in [
++            ('Editors','code codium zed nvim kate gedit helix nano','neovim'),
++            ('Terminals','xdg-terminal-exec foot alacritty kitty ghostty wezterm','foot'),
++            ('Archives','bsdtar 7z unzip tar','libarchive'),
++            ('Media details','ffprobe','ffmpeg'),('PDF details','pdfinfo','poppler'),
++            ('Git','git','git'),('Notifications','notify-send','libnotify'),('Wallpaper','omarchy-theme-bg-set','omarchy')]:
++            found=[a for a in apps.split() if shutil.which(a)]
++            row('',title,', '.join(found) or 'Missing · sudo pacman -S '+package)
++        return
++    if mode=='Run':
++        import shlex
++        args=shlex.split(q['command'])
++        if not args or not shutil.which(args[0]):raise ValueError('Executable not found')
++        paths=q['paths']
++        if not paths or not all(os.path.isabs(p) for p in paths):raise ValueError('Select local files first')
++        if '{}' not in args:args.append('{}')
++        cmd=[v for arg in args for v in (paths if arg=='{}' else [arg])]
++        subprocess.Popen(cmd,cwd=root,start_new_session=True,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
++        out['note']='Started '+cmd[0]
++        return
++    if mode=='Wallpaper':
++        if not os.path.isfile(root) or not (mimetypes.guess_type(root)[0] or '').startswith('image/'):raise ValueError('Select an image')
++        subprocess.run(['omarchy-theme-bg-set',root],check=True,capture_output=True,timeout=40)
++        out['note']='Wallpaper updated'
++        return
++    if mode=='Check plan':
++        for r in q['rows']:
++            src,dest=r['path'],r['folder']
++            if os.path.dirname(src)!=root or os.path.dirname(dest)!=root or identity(os.lstat(src))!=r['token'] or os.path.islink(dest) or os.path.lexists(os.path.join(dest,os.path.basename(src))):
++                raise ValueError('Selection changed. Preview again before moving.')
++        out['plan']=q['rows']
++        return
++    if mode=='Organize':
++        import fnmatch
++        for e in os.scandir(root):
++            if not e.is_file(follow_symlinks=False) or e.name.startswith('.') or e.name.endswith(('.part','.crdownload','.tmp')):continue
++            s=e.stat(follow_symlinks=False)
++            if q.get('automatic') and time.time()-s.st_mtime<120:continue
++            if q['rule']=='Date':name=datetime.fromtimestamp(s.st_mtime).strftime('%Y-%m')
++            elif q['rule']=='Custom':
++                if not fnmatch.fnmatch(e.name,q['pattern']):continue
++                name=q['destination'].strip()
++                if not name or name.startswith('.') or '/' in name:raise ValueError('Choose a single visible folder name')
++            else:
++                name={'image':'Pictures','video':'Videos','audio':'Music','text':'Documents'}.get((mimetypes.guess_type(e.name)[0] or '').split('/')[0],'Other')
++                if e.name.lower().endswith(('.pdf','.odt','.docx','.xlsx','.pptx')):name='Documents'
++                if e.name.lower().endswith(('.zip','.gz','.xz','.tar','.7z','.rar','.zst')):name='Archives'
++            dest=os.path.join(root,name)
++            if os.path.islink(dest) or os.path.lexists(dest) and not os.path.isdir(dest) or os.path.lexists(os.path.join(dest,e.name)):continue
++            row(e.path,e.name,'→ '+name+'/',s.st_size,folder=dest,token=identity(s))
++        return
++    if mode=='Advanced properties':
++        s=os.lstat(root)
++        if stat.S_ISLNK(s.st_mode):raise ValueError('Select the original item, not a symbolic link')
++        if q.get('permissions'):
++            import re
++            value=q['permissions']
++            if not re.fullmatch('[0-7]{3}',value) or q['token']!=identity(s):raise ValueError('Check the mode or refresh this item')
++            fd=os.open(root,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
++            try:
++                if identity(os.fstat(fd))!=identity(s) or not (stat.S_ISREG(s.st_mode) or stat.S_ISDIR(s.st_mode)):raise ValueError('Item changed')
++                os.fchmod(fd,(s.st_mode&0o7000)|int(value,8))
++                s=os.fstat(fd)
++            finally:os.close(fd)
++        out.update(token=identity(s),permissions=format(s.st_mode&511,'03o'))
++        row(root,'Permissions',stat.filemode(s.st_mode)+' · '+out['permissions'])
++        row(root,'Last modified',stamp(s))
++        v=shutil.disk_usage(root)
++        row(root,'Volume',str(v.free//1048576)+' MiB available · '+str(v.total//1048576)+' MiB total')
++        if stat.S_ISREG(s.st_mode):
++            row(root,'SHA-256',digest(root,s) or 'Changed during reading',s.st_size)
++        elif stat.S_ISDIR(s.st_mode):
++            n=count=dirs=allocated=0
++            errors=[]
++            for d,ds,fs in os.walk(root,onerror=errors.append):
++                ds[:]=[v for v in ds if not os.path.islink(os.path.join(d,v)) and not os.path.ismount(os.path.join(d,v))]
++                dirs+=len(ds)
++                for f in fs:
++                    t=os.lstat(os.path.join(d,f))
++                    if not stat.S_ISREG(t.st_mode):continue
++                    n+=t.st_size;allocated+=t.st_blocks*512;count+=1
++            row(root,'Contents',f'{count} files · {dirs} folders · {len(errors)} unreadable',n)
++            row(root,'Allocated','Regular files',allocated)
++        return
++    if mode=='Compare':
++        import difflib
++        paths=q['paths']
++        if len(paths)!=2:raise ValueError('Select two files or two folders')
++        a,b=paths
++        def listing(p):
++            if os.path.islink(p):raise ValueError('Select regular files or folders')
++            if os.path.isfile(p):return {'':p}
++            def fail(e):raise e
++            items={}
++            for d,ds,fs in os.walk(p,onerror=fail):
++                for f in ds+fs:
++                    full=os.path.join(d,f)
++                    items[os.path.relpath(full,p)]=full
++            return items
++        x,y=listing(a),listing(b)
++        same=0
++        for name in sorted(x.keys()|y.keys()):
++            l,r=x.get(name),y.get(name)
++            if not l or not r:
++                row(l or r,name,'Only in '+(a if l else b))
++                continue
++            u,v=os.lstat(l),os.lstat(r)
++            regular=stat.S_ISREG(u.st_mode) and stat.S_ISREG(v.st_mode)
++            equal=stat.S_ISDIR(u.st_mode) and stat.S_ISDIR(v.st_mode)
++            if regular and u.st_size==v.st_size:
++                h=digest(l,u)
++                equal=bool(h and h==digest(r,v))
++            if stat.S_ISLNK(u.st_mode) and stat.S_ISLNK(v.st_mode):equal=os.readlink(l)==os.readlink(r)
++            if equal:same+=1
++            if not equal or not name or u.st_mtime_ns!=v.st_mtime_ns:
++                row(l,name or os.path.basename(l)+' ↔ '+os.path.basename(r),('Same content' if equal else 'Different')+f' · {u.st_size} B {stamp(u)} ↔ {v.st_size} B {stamp(v)}')
++            if regular and not name and not equal and max(u.st_size,v.st_size)<65536:
++                try:
++                    with open(l,encoding='utf8') as f,open(r,encoding='utf8') as g:
++                        for line in list(difflib.unified_diff(f.read().splitlines(),g.read().splitlines(),l,r))[:500]:row(l,line)
++                except UnicodeError:pass
++        out['note']=str(same)+' matching · '+str(len(x.keys()|y.keys())-same)+' different'
++        return
++    if mode=='Validate batch':
++        selected=set(q['selected'])
++        if not selected:raise ValueError('Select copies first')
++        groups=defaultdict(list)
++        for entry in q['rows']:groups[entry['hash']].append(entry)
++        valid=[]
++        for h,items in groups.items():
++            chosen=[i for i in items if i['path'] in selected]
++            if not chosen:continue
++            copies=set()
++            for i in items:
++                p=i['path']
++                s=os.lstat(p)
++                if identity(s)!=i['token'] or digest(p,s)!=h:raise ValueError('Files changed. Refresh and review again.')
++                copies.add((s.st_dev,s.st_ino))
++            if len(copies)<=len(chosen):raise ValueError('Keep at least one copy per group')
++            valid.extend(i['path'] for i in chosen)
++        if len(valid)!=len(selected):raise ValueError('Refresh and review again')
++        out['batch']=valid
++        return
++
 +    if mode=='Metadata':
 +        if not stat.S_ISREG(os.lstat(root).st_mode):return
 +        if root.lower().endswith('.pdf'):
@@ -3195,8 +4655,8 @@ index 0000000..e76f31e
 +        z=zipfile.is_zipfile(root)
 +        with (zipfile.ZipFile(root) if z else tarfile.open(root)) as a:
 +            for i,e in enumerate(a.infolist() if z else a):
-+                if i>=5000:
-+                    out['note']='Showing first 5,000 entries'
++                if mode=='Archive' and len(out['rows'])>=limit:
++                    out['more']=True
 +                    break
 +                if z:
 +                    if e.is_dir() or stat.S_ISLNK(e.external_attr>>16):continue
@@ -3270,6 +4730,7 @@ index 0000000..e76f31e
 +            for x in os.scandir(root):
 +                if x.is_dir(follow_symlinks=False) and not os.path.ismount(x.path):sizes[x.name]=0
 +        for d,ds,fs in os.walk(root,onerror=error):
++            ds.sort();fs.sort()
 +            ds[:]=[v for v in ds if (mode=='Storage' or not v.startswith('.')) and not os.path.ismount(os.path.join(d,v))]
 +            for f in fs:
 +                if mode!='Storage' and f.startswith('.'):continue
@@ -3301,10 +4762,10 @@ index 0000000..e76f31e
 +                if q.get('days') and now-s.st_mtime>86400*float(q['days']):continue
 +                kind=q.get('kind','Any').lower()
 +                if kind!='any' and not (mimetypes.guess_type(f)[0] or '').startswith(kind+'/'):continue
-+                row(path,f,stamp(s)+' · '+path,n)
-+                if len(out['rows'])>=2000:
-+                    out['note']='Showing first 2,000 matches'
++                if len(out['rows'])>=limit:
++                    out['more']=True
 +                    return
++                row(path,f,stamp(s)+' · '+path,n)
 +        if mode=='Storage':
 +            if not q.get('largest'):
 +                for name,n in sizes.items():
@@ -3325,8 +4786,16 @@ index 0000000..e76f31e
 +                    if h:hashes[h].append((p,s))
 +                for h,items in hashes.items():
 +                    if len(items)<2:continue
++                    out['reclaim']=out.get('reclaim',0)+n*(len(items)-1)
++                    items.sort(key=lambda a:a[1].st_mtime_ns,reverse=True)
++                    sample=''
++                    if (mimetypes.guess_type(items[0][0])[0] or '').startswith('text/'):
++                        try:
++                            with os.fdopen(os.open(items[0][0],os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK),'rb') as f:
++                                sample=f.read(160).decode(errors='replace')
++                        except OSError:pass
 +                    for p,s in items:
-+                        row(p,os.path.basename(p),h[:10]+' · '+stamp(s)+' · '+p,n,hash=h,token=identity(s))
++                        row(p,os.path.basename(p),h[:10]+' · '+stamp(s)+' · '+p,n,hash=h,token=identity(s),modified=s.st_mtime,sample=sample)
 +        else:
 +            if mode!='Storage':out['rows'].sort(key=lambda r:r['label'].casefold())
 +    if skipped:out['note']=str(skipped)+' inaccessible entries skipped'
@@ -3558,10 +5027,10 @@ index 285a667..16f9240 100644
      Window *find(QObject *window);
 diff --git i/src/workflow.cpp w/src/workflow.cpp
 new file mode 100644
-index 0000000..58d7498
+index 0000000..0ce6e62
 --- /dev/null
 +++ w/src/workflow.cpp
-@@ -0,0 +1,205 @@
+@@ -0,0 +1,211 @@
 +#include "workflow.h"
 +#include <QDateTime>
 +#include <QDirIterator>
@@ -3767,12 +5236,18 @@ index 0000000..58d7498
 +    job->write(QJsonDocument::fromVariant(request).toJson(QJsonDocument::Compact));
 +    job->closeWriteChannel();
 +}
++
++bool Workflow::prepareFolder(const QString &path) {
++    QFileInfo info(path);
++    if (!info.isAbsolute() || info.isSymLink() || QDir::cleanPath(path)!=path)return false;
++    return info.isDir() || info.dir().mkdir(info.fileName());
++}
 diff --git i/src/workflow.h w/src/workflow.h
 new file mode 100644
-index 0000000..e5f28f3
+index 0000000..09de781
 --- /dev/null
 +++ w/src/workflow.h
-@@ -0,0 +1,31 @@
+@@ -0,0 +1,36 @@
 +#pragma once
 +#include <QObject>
 +#include <QVariantMap>
@@ -3785,11 +5260,16 @@ index 0000000..e5f28f3
 +    Q_PROPERTY(bool newer READ newer NOTIFY updateChanged)
 +public:
 +    explicit Workflow(QObject *parent):QObject(parent) {}
-+    QString version() const { return "1.5.0-rc1"; }
++    QString version() const { return "1.6.0-rc1"; }
 +    QString updateText() const { return m_update; }
 +    bool checking() const { return m_checking; }
 +    bool newer() const { return m_newer; }
 +    static bool isNewer(const QString &candidate, const QString &installed);
++    Q_INVOKABLE bool prepareFolder(const QString &path);
++    Q_INVOKABLE QString workspace() const {return qEnvironmentVariable("FOLIO_WORKSPACE");}
++    Q_INVOKABLE QString url(const QString &path) const;
++    Q_INVOKABLE void notify(const QString &text);
++    Q_INVOKABLE QObject *createShell(QObject *parent);
 +    Q_INVOKABLE void scan(QObject *target,const QVariantMap &request);
 +    Q_INVOKABLE QString trashPath() const;
 +    Q_INVOKABLE QString keyName(const QString &sequence) const;
@@ -3805,7 +5285,7 @@ index 0000000..e5f28f3
 +    bool m_checking = false, m_newer = false;
 +};
 diff --git i/tests/test_fileops.cpp w/tests/test_fileops.cpp
-index abc42c6..7f98b4d 100644
+index abc42c6..ff39097 100644
 --- i/tests/test_fileops.cpp
 +++ w/tests/test_fileops.cpp
 @@ -1,3 +1,5 @@
@@ -3814,7 +5294,7 @@ index abc42c6..7f98b4d 100644
  #include "test_helpers.h"
  
  #include <QDragLeaveEvent>
-@@ -36,6 +38,136 @@ class FileOpsTests : public FolioTestBase {
+@@ -36,6 +38,187 @@ class FileOpsTests : public FolioTestBase {
      Q_OBJECT
  
  private slots:
@@ -3851,6 +5331,57 @@ index abc42c6..7f98b4d 100644
 +        QVERIFY(!Workflow::isNewer("1.4.0-rc2","1.4.0"));
 +    }
 +
++    void refinementTools()
++    {
++        QTemporaryDir home;
++        const auto a=home.filePath("a.txt"), b=home.filePath("b.txt");
++        write(a,"demo");write(b,"demo");
++        Workflow flow(nullptr);
++        QObject target;
++        auto run=[&](QVariantMap req) {
++            if(!req.contains("root"))req["root"]=home.path();
++            target.setProperty("scanResult",QVariant());
++            flow.scan(&target,req);
++            QTRY_VERIFY(target.property("scanResult").isValid());
++        };
++        auto result=[&]{return target.property("scanResult").toMap();};
++        auto rows=[&]{return result()["rows"].toList();};
++        run({{"mode","Search"},{"limit",1}});
++        QVERIFY(result()["more"].toBool());
++        run({{"mode","Compare"},{"paths",QStringList{a,b}}});
++        QVERIFY(result()["note"].toString().startsWith("1 matching"));
++        run({{"mode","Organize"},{"rule","Custom"},{"pattern","*.txt"},{"destination","Demo"}});
++        QCOMPARE(rows().size(),2);
++        QVERIFY(!QFileInfo::exists(home.filePath("Demo")));
++        run({{"mode","Duplicates"}});
++        const auto items=rows();
++        QCOMPARE(result()["reclaim"].toInt(),4);
++        run({{"mode","Validate batch"},{"selected",QStringList{a,b}},{"rows",items}});
++        QVERIFY(result()["failed"].toBool());
++        run({{"mode","Validate batch"},{"selected",QStringList{b}},{"rows",items}});
++        QCOMPARE(result()["batch"].toStringList(),QStringList{b});
++        run({{"mode","Advanced properties"},{"root",a}});
++        QCOMPARE(rows().last().toMap()["detail"].toString().size(),64);
++        const auto token=result()["token"];
++        run({{"mode","Advanced properties"},{"root",a},{"permissions","600"},{"token",token}});
++        QCOMPARE(result()["permissions"].toString(),QString("600"));
++        run({{"mode","Advanced properties"},{"root",a},{"permissions","777"},{"token",token}});
++        QVERIFY(result()["failed"].toBool());
++        FileOps ops;
++        ops.copy({a});
++        QCOMPARE(ops.clipboardFiles()["paths"].toStringList(),QStringList{a});
++        QSignalSpy moved(&ops,&FileOps::relocated);
++        QVERIFY(ops.renameBatch({a,b},{"new.txt","other.txt"}).isEmpty());
++        QVERIFY(!moved.isEmpty());
++        QCOMPARE(moved.first()[0].toString(),a);
++        FileOps::Job job;
++        job.paused=true;
++        auto check=QtConcurrent::run([&]{return job.stopped();});
++        QTest::qWait(80);
++        QVERIFY(!check.isFinished());
++        job.cancelled=true;
++        QVERIFY(check.result());
++    }
 +    void powerTools()
 +    {
 +        QTemporaryDir home;
@@ -4057,13 +5588,77 @@ index 9b1aed6..a85935d 100644
          QCOMPARE(unmountedGlyph->property("color").value<QColor>().rgba(), theme.secondaryForeground().rgba());
  
 diff --git i/tests/test_ui.cpp w/tests/test_ui.cpp
-index 77587be..5fb3704 100644
+index 77587be..05cc74f 100644
 --- i/tests/test_ui.cpp
 +++ w/tests/test_ui.cpp
-@@ -15,6 +15,274 @@ class UiTests : public FolioTestBase {
+@@ -1,6 +1,7 @@
+ #include "test_helpers.h"
+ 
+ #include <QClipboard>
++#include <QJSValue>
+ #include <QImage>
+ #include <QMimeData>
+ #include <QPainter>
+@@ -15,6 +16,334 @@ class UiTests : public FolioTestBase {
      Q_OBJECT
  
  private slots:
++    void duplicateControls()
++    {
++        QTemporaryDir home;
++        const auto a=home.filePath("first.txt"),b=home.filePath("second.txt");
++        write(a,"Duplicate example");
++        write(b,"Duplicate example");
++        QFile older(a);
++        QVERIFY(older.open(QIODevice::ReadWrite));
++        QVERIFY(older.setFileTime(QDateTime::currentDateTime().addDays(-2),QFileDevice::FileModificationTime));
++        older.close();
++        FolioWindowFixture f(home.path(),home.path(),"grid",{1000,700},2);
++        QVERIFY(f.ready);
++        auto *panel=f.window->findChild<QObject *>("powerPanel");
++        QVERIFY(panel);
++        QVERIFY(QMetaObject::invokeMethod(f.window,"act",Q_ARG(QVariant,QVariant("Duplicates")),Q_ARG(QVariant,QVariant())));
++        QTRY_COMPARE(panel->property("scanResult").toMap()["reclaim"].toInt(),17);
++        const auto items=panel->property("scanResult").toMap()["rows"].toList();
++        QCOMPARE(items.size(),2);
++        QCOMPARE(items[0].toMap()["sample"].toString(),QString("Duplicate example"));
++        QVERIFY(QMetaObject::invokeMethod(panel,"keep",Q_ARG(QVariant,QVariant(true))));
++        QTRY_COMPARE(panel->property("markedSize").toInt(),17);
++        auto marked=[&]{return panel->property("marked").value<QJSValue>().toVariant().toStringList();};
++        QCOMPARE(marked(),QStringList{a});
++        QVERIFY(QMetaObject::invokeMethod(panel,"keep",Q_ARG(QVariant,QVariant(false))));
++        QCOMPARE(marked(),QStringList{b});
++        QVERIFY(QFile::exists(a)&&QFile::exists(b));
++    }
++    void refinementControls()
++    {
++        QTemporaryDir home;
++        QDir dir(home.path());
++        QVERIFY(dir.mkdir("A") && dir.mkdir("B"));
++        FolioWindowFixture f(home.path(),home.path(),"grid",{1080,720},2);
++        QVERIFY(f.ready);
++        auto *prefs=f.window->property("prefs").value<QObject *>();
++        QVERIFY(prefs);
++        prefs->setProperty("sidebarOrder","views,home,tools,devices,plugins,pins");
++        prefs->setProperty("hiddenSections","tools");
++        f.backend->navigate(dir.filePath("A"));
++        f.backend->navigate(dir.filePath("B"));
++        QCOMPARE(f.backend->trail(false).size(),2);
++        f.backend->jump(-2);
++        QCOMPARE(f.backend->path(),home.path());
++        f.backend->jump(1);
++        QCOMPARE(f.backend->path(),dir.filePath("A"));
++        QVERIFY(QMetaObject::invokeMethod(f.window,"saveWorkspace",Q_ARG(QVariant,QVariant("Studio"))));
++        f.backend->navigate(dir.filePath("B"));
++        QVERIFY(QMetaObject::invokeMethod(f.window,"loadWorkspace",Q_ARG(QVariant,QVariant("Studio"))));
++        auto *pane=f.window->property("primary").value<QQuickItem *>();
++        QVERIFY(pane);
++        QTRY_COMPARE(pane->property("paneBackend").value<QObject *>()->property("path").toString(),dir.filePath("A"));
++        QTest::keyClick(f.window,Qt::Key_F9);
++        QTRY_VERIFY(f.window->property("terminalShown").toBool());
++        QTest::keyClick(f.window,Qt::Key_F9);
++        QTRY_VERIFY(!f.window->property("terminalShown").toBool());
++    }
 +    void powerControls()
 +    {
 +        QTemporaryDir home;
@@ -4084,6 +5679,10 @@ index 77587be..5fb3704 100644
 +        QCOMPARE(rows.size(),1);
 +        QVERIFY(rows.first().toMap()["isFolder"].toBool());
 +        QVERIFY(QMetaObject::invokeMethod(panel,"activate",Q_ARG(QVariant,rows.first())));
++        QTRY_COMPARE(panel->property("root").toString(),home.filePath("Studio"));
++        QVERIFY(panel->property("visible").toBool());
++        QCOMPARE(f.backend->path(),home.path());
++        QVERIFY(QMetaObject::invokeMethod(panel,"openFolder",Q_ARG(QVariant,QVariant(home.filePath("Studio")))));
 +        QTRY_COMPARE(f.backend->path(),home.filePath("Studio"));
 +        QTRY_VERIFY(!panel->property("visible").toBool());
 +        QTest::keyClick(f.window,Qt::Key_F11);

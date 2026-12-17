@@ -14,5 +14,6 @@ cmake --build "$src/build" -j "${JOBS:-4}"
 if [[ ${TESTING:-OFF} == ON ]]; then
     mkdir -p "$src/test-home"
     HOME="$src/test-home" XDG_DATA_HOME="$src/test-home/.local/share" XDG_CONFIG_HOME="$src/test-home/.config" XDG_CACHE_HOME="$src/test-home/.cache" ctest --test-dir "$src/build" --output-on-failure -j2
+    ./regression.sh "$src/build"
 fi
 install -Dm755 "$src/build/folio" build/folio-plus

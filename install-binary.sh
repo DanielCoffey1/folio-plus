@@ -3,7 +3,8 @@ set -euo pipefail
 (
 [[ $EUID != 0 && $(uname -m) == x86_64 ]]
 [[ -f ~/.config/hypr/bindings.lua && $(xdg-mime query default inode/directory) == folio.desktop ]]
-version=1.5.0-rc1
+pacman -Q libvterm >/dev/null 2>&1 || { echo "Install libvterm with sudo pacman -S libvterm first." >&2; exit 1; }
+version=1.6.0-rc1
 name="folio-plus-$version-x86_64"
 base="https://github.com/DanielCoffey1/folio-plus/releases/download/v$version"
 work=$(mktemp -d)
