@@ -3,7 +3,7 @@ set -euo pipefail
 (
 [[ $EUID != 0 && $(uname -m) == x86_64 ]]
 [[ -f ~/.config/hypr/bindings.lua && $(xdg-mime query default inode/directory) == folio.desktop ]]
-version=1.2.0-rc1
+version=1.3.0-rc1
 name="folio-plus-$version-x86_64"
 base="https://github.com/DanielCoffey1/folio-plus/releases/download/v$version"
 work=$(mktemp -d)

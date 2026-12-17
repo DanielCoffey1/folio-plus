@@ -6,7 +6,7 @@ Folio+ adds tabs, a dashboard and an optional preview panel to [Folio](https://g
 
 ## Install or update
 
-**Version 1.2.0-rc1** is a release candidate. The installer builds it from source.
+**Version 1.3.0-rc1** is a local preview. The public installer below tracks main. To install from this checkout, run `./build.sh && ./test.sh && python3 setup.py install` as your desktop user.
 
 Requires Arch Linux with Omarchy's Lua bindings and stock Folio as the default directory handler. Close Files windows first. Review [install.sh](install.sh), [build.sh](build.sh) and [setup.py](setup.py) before running.
 
@@ -36,11 +36,20 @@ Use **Settings** to choose Classic, Modern or Monochrome, switch between single-
 | **Dashboard** | **Preview panel** |
 | ![Frequent folders and recent documents](dashboard.png) | ![A Markdown file and its details beside the grid](preview.png) |
 
+### Productivity features
+
+Drag a tab title onto another tab to reorder it. Drag a file onto a folder tab to drop it there, or hold it over the tab for a second to switch and choose a subfolder. Hold Ctrl to copy or Shift to move. Undo notifications appear for six seconds after reversible operations.
+
+Use the sidebar arrows to collapse sections. In Settings, choose Compact, Comfortable or Spacious. Modern and Monochrome folder tiles can display up to three image thumbnails from the first 96 entries. No subfolders are scanned.
+
+**Restore tabs on launch** is off by default. When enabled, closing a window saves its tabs, view modes, zoom levels and active tab locally. The last window closed wins. Launching without a folder restores that session and skips missing folders. Explicit folder launches still open the requested location. Turning restoration off clears the saved session.
+
 ### Shortcuts
 
 | Action | Control |
 | --- | --- |
 | New tab or open a folder in a tab | Ctrl+T or right-click a folder |
+| Reopen a closed tab | Ctrl+Shift+T or the curved arrow beside + (last 20 in this window) |
 | Switch tabs | Ctrl+Tab and Ctrl+Shift+Tab |
 | Close a split or extra tab | Ctrl+W |
 | Close a specific tab | Middle-click its title while at least two tabs are open |

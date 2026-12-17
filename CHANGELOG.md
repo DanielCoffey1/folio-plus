@@ -1,5 +1,12 @@
 # Release notes
 
+## 1.3.0-rc1 · Local productivity preview
+
+- Drag files across tabs, reorder tabs, and reopen closed tabs with Ctrl+Shift+T.
+- Optionally restore the last window at startup.
+- Undo recent file operations directly from a notification.
+- Collapse sidebar sections, preview images on folders, and choose from three view densities.
+
 ## 1.2.0-rc1 · Release candidate
 
 - Middle-click a tab to close it while keeping the final tab open. Use the house button beside Up to return to Home.
