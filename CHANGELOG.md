@@ -1,6 +1,6 @@
 # Release notes
 
-## 1.2.0-rc1 · Local preview
+## 1.2.0-rc1 · Release candidate
 
 - Choose Classic, Modern or Monochrome. Set per-folder palette colors from the context menu.
 - Open independent tabs and an optional inspector. Browse frequent folders and recent files from Dashboard.
