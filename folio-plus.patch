@@ -1948,10 +1948,10 @@ index 0000000..2a2d222
 +}
 diff --git i/src/PowerPanel.qml w/src/PowerPanel.qml
 new file mode 100644
-index 0000000..b1af013
+index 0000000..efc36c4
 --- /dev/null
 +++ w/src/PowerPanel.qml
-@@ -0,0 +1,232 @@
+@@ -0,0 +1,233 @@
 +import QtQuick
 +import QtQuick.Controls
 +import QtQuick.Layouts
@@ -2062,7 +2062,8 @@ index 0000000..b1af013
 +        if(r.dir){subdir=r.dir;return}
 +        if(mode==="Archive"||mode==="Duplicates"||mode==="Trash"){confirm.item=r;confirm.open();return}
 +        close()
-+        pane.paneBackend.showItem(r.path)
++        if(mode==="Storage" && r.isFolder)pane.paneBackend.navigate(r.path)
++        else pane.paneBackend.showItem(r.path)
 +    }
 +    Dialog {
 +        id: confirm
@@ -3145,10 +3146,10 @@ index f1b9184..5ac5d0b 100644
          QString filesystem;
 diff --git i/src/powerworker.h w/src/powerworker.h
 new file mode 100644
-index 0000000..a96b092
+index 0000000..e76f31e
 --- /dev/null
 +++ w/src/powerworker.h
-@@ -0,0 +1,182 @@
+@@ -0,0 +1,184 @@
 +#pragma once
 +// Executed with python -I. Requests arrive on stdin, never through a shell.
 +static constexpr auto powerWorker = R"PY(
@@ -3306,7 +3307,9 @@ index 0000000..a96b092
 +                    return
 +        if mode=='Storage':
 +            if not q.get('largest'):
-+                for name,n in sizes.items():row(os.path.join(root,name),name,root,n)
++                for name,n in sizes.items():
++                    path=os.path.join(root,name)
++                    row(path,name,root,n,isFolder=os.path.isdir(path))
 +            out['total']=total
 +            out['rows'].sort(key=lambda r:-r['size'])
 +            out['rows']=out['rows'][:500]
@@ -4054,17 +4057,18 @@ index 9b1aed6..a85935d 100644
          QCOMPARE(unmountedGlyph->property("color").value<QColor>().rgba(), theme.secondaryForeground().rgba());
  
 diff --git i/tests/test_ui.cpp w/tests/test_ui.cpp
-index 77587be..803fb77 100644
+index 77587be..5fb3704 100644
 --- i/tests/test_ui.cpp
 +++ w/tests/test_ui.cpp
-@@ -15,6 +15,269 @@ class UiTests : public FolioTestBase {
+@@ -15,6 +15,274 @@ class UiTests : public FolioTestBase {
      Q_OBJECT
  
  private slots:
 +    void powerControls()
 +    {
 +        QTemporaryDir home;
-+        write(home.filePath("demo.txt"),"hello");
++        QVERIFY(QDir(home.path()).mkdir("Studio"));
++        write(home.filePath("Studio/demo.txt"),"hello");
 +        FolioWindowFixture f(home.path(),home.path(),"grid",{1080,720},1);
 +        QVERIFY(f.ready);
 +        auto *panel=f.window->findChild<QObject *>("powerPanel");
@@ -4076,7 +4080,11 @@ index 77587be..803fb77 100644
 +        QTest::keyClick(f.window,Qt::Key_Return);
 +        QTRY_COMPARE(panel->property("mode").toString(),QString("Storage"));
 +        QTRY_COMPARE(panel->property("scanResult").toMap()["total"].toInt(),5);
-+        QTest::keyClick(f.window,Qt::Key_Escape);
++        const auto rows=panel->property("scanResult").toMap()["rows"].toList();
++        QCOMPARE(rows.size(),1);
++        QVERIFY(rows.first().toMap()["isFolder"].toBool());
++        QVERIFY(QMetaObject::invokeMethod(panel,"activate",Q_ARG(QVariant,rows.first())));
++        QTRY_COMPARE(f.backend->path(),home.filePath("Studio"));
 +        QTRY_VERIFY(!panel->property("visible").toBool());
 +        QTest::keyClick(f.window,Qt::Key_F11);
 +        QTRY_VERIFY(f.window->property("minimalist").toBool());

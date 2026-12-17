@@ -4,37 +4,9 @@ Folio+ adds tabs, a dashboard and an optional preview panel to [Folio](https://g
 
 ![Folio+ in Modern mode with a pinned Home tab, Favorites and a dark Omarchy theme](dark.png)
 
-## 1.5 · Local preview
-
-- **Commands** opens with Ctrl+Shift+P. Type the name of a tool and press Enter. F11 hides or restores the toolbar, sidebar and status bar.
-- **Search** opens with Ctrl+Alt+F. Filter by name, type, extension, minimum size in MiB and modification age. Save up to 30 filters including their folder. The smart folders scan Home for screenshot names, files of at least 100 MiB and files changed in the past seven days. Downloads uses ~/Downloads.
-- **Tags** assigns Work, Personal, Important and To Do to selected paths. Find tagged files in the sidebar. Tags stay on this computer and track paths. Retag files after moving or renaming them.
-- **Split** opens with Ctrl+Alt+N. Drag the divider to resize the panes or double-click to reset it. Select files, then run Copy to other pane or Move to other pane from Commands. Conflicts show timestamps, sizes and previews for common image formats. Enter a new filename to keep both copies under names you choose.
-- **Storage** shows directory totals or the largest 500 files. Totals count regular files including hidden files, skip nested mounts and count hard links once. Click the sidebar space indicator to start.
-- **Duplicates** groups nonempty files by size and SHA-256. Show reveals a file. Click a row to review a single copy. Folio+ rechecks the selected file and another matching copy before requesting Trash. Search and duplicate scans skip hidden entries and symlinks. Search returns up to 2,000 matches.
-- **Archive** browses ZIP and TAR folders, including compressed TAR formats supported by Python. Select one regular file to extract it beside the archive. Existing names are protected. The browser reads up to 5,000 entries.
-- **Trash** shows deletion dates, original locations and sizes for the current Trash or the home Trash. Select a row to restore it.
-- **Quick Look** opens with Space. Step through files with the arrow keys. DOCX and ODT previews show opening text. The Alt+P inspector can show media dimensions, audio details, duration and PDF page counts when ffprobe and pdfinfo are installed.
-- **Settings** groups preferences by task. Choose toolbar buttons and their order, edit command shortcuts or reset them. Navigation can remember view and zoom for up to 200 folder paths. Clear folder history removes those preferences too.
-- Persistent thumbnail caches and asynchronous directory loading remain enabled. Presorted folders avoid a second vector of entries. Git refreshes after file work and on focus with a slower fallback timer. Retry or return Home from an unavailable folder.
-
-## New in 1.4 · Workflow update
-
-- Pin a tab from its context menu or press Ctrl+Alt+P. Click its diamond to return to the pinned folder.
-- Select multiple items and press F2 to preview a batch rename with prefixes, suffixes and numbering. Ctrl+Z undoes the batch.
-- Press Ctrl+L for recent folders and live path suggestions. Use F4 or the terminal button to open a shell here.
-- Press Ctrl+J to see transfers across tabs and panes, check speed, cancel a job or remove a queued item.
-- Choose Folder Icon from a folder’s context menu. Drag the sidebar or preview edge to resize it. Double-click the edge to reset.
-- Press Ctrl+I for ownership, permissions, timestamps and storage details. Folder allocation covers the directory itself.
-- See staged (+), modified (M) and untracked (?) Git indicators. Disable them in Settings.
-- Open Settings → About Folio+ to see the version, project links and update status. Optional daily checks read the public GitHub VERSION file. Install updates manually.
-- Try the compact toolbar, thumbnail fades, themed file badges, grouped menus and shortcuts in empty folders.
-
-![Previewing a Q4 prefix on four Markdown files before renaming them](rename.png)
-
 ## Install or update
 
-The installer builds **1.4.0-rc1** from source on the main branch. This is a release candidate.
+The installer builds **1.5.0-rc1** from source on the main branch. This is a release candidate.
 
 Requires Arch Linux with Omarchy's Lua bindings and stock Folio as the default directory handler. Close Files windows first. Review [install.sh](install.sh), [build.sh](build.sh) and [setup.py](setup.py) before running.
 
@@ -54,13 +26,47 @@ python3 ~/.local/state/folio-plus/setup.py uninstall && hyprctl reload
 
 This removes the custom binary and shortcut, restores the previous launcher and rolls back the three preferences if unchanged. Backup files and installed build dependencies remain.
 
+## New in 1.5 · Power user update
+
+- **Commands** opens with Ctrl+Shift+P. Type the name of a tool and press Enter. F11 hides or restores the toolbar, sidebar and status bar.
+- **Search** opens with Ctrl+Alt+F. Filter by name, type, extension, minimum size in MiB and modification age. Save up to 30 filters including their folder. The smart folders scan Home for screenshot names, files of at least 100 MiB and files changed in the past seven days. Downloads uses ~/Downloads.
+- **Tags** assigns Work, Personal, Important and To Do to selected paths. Find tagged files in the sidebar. Tags stay on this computer and track paths. Retag files after moving or renaming them.
+- **Split** opens with Ctrl+Alt+N. Drag the divider to resize the panes or double-click to reset it. Select files, then run Copy to other pane or Move to other pane from Commands. Conflicts show timestamps, sizes and previews for common image formats. Enter a new filename to keep both copies under names you choose.
+- **Storage** shows directory totals or the largest 500 files. Totals count regular files including hidden files, skip nested mounts and count hard links once. Click the sidebar space indicator to start. **Click a folder to open it directly.** Click a file to reveal it in its containing folder.
+- **Duplicates** groups nonempty files by size and SHA-256. Show reveals a file. Click a row to review a single copy. Folio+ rechecks the selected file and another matching copy before requesting Trash. Search and duplicate scans skip hidden entries and symlinks. Search returns up to 2,000 matches.
+- **Archive** browses ZIP and TAR folders, including compressed TAR formats supported by Python. Select one regular file to extract it beside the archive. Existing names are protected. The browser reads up to 5,000 entries.
+- **Trash** shows deletion dates, original locations and sizes for the current Trash or the home Trash. Select a row to restore it.
+- **Quick Look** opens with Space. Step through files with the arrow keys. DOCX and ODT previews show opening text. The Alt+P inspector can show media dimensions, audio details, duration and PDF page counts when ffprobe and pdfinfo are installed.
+- **Settings** groups preferences by task. Choose toolbar buttons and their order, edit command shortcuts or reset them. Navigation can remember view and zoom for up to 200 folder paths. Clear folder history removes those preferences too.
+- Persistent thumbnail caches and asynchronous directory loading remain enabled. Presorted folders avoid a second vector of entries. Git refreshes after file work and on focus with a slower fallback timer. Retry or return Home from an unavailable folder.
+
+| Command palette | Advanced search |
+| --- | --- |
+| ![Commands and their shortcuts](commands.png) | ![Search results filtered by filename](search.png) |
+
+![Storage breakdown for a design folder with four subfolders](storage.png)
+
+## Everyday file management
+
+- Pin a tab from its context menu or press Ctrl+Alt+P. Click its diamond to return to the pinned folder.
+- Select multiple items and press F2 to preview a batch rename with prefixes, suffixes and numbering. Ctrl+Z undoes the batch.
+- Press Ctrl+L for recent folders and live path suggestions. Use F4 or the terminal button to open a shell here.
+- Press Ctrl+J to see transfers across tabs and panes, check speed, cancel a job or remove a queued item.
+- Choose Folder Icon from a folder’s context menu. Drag the sidebar or preview edge to resize it. Double-click the edge to reset.
+- Press Ctrl+I for ownership, permissions, timestamps and storage details. Folder allocation covers the directory itself.
+- See staged (+), modified (M) and untracked (?) Git indicators. Disable them in Settings.
+- Open Settings → About Folio+ to see the version, project links and update status. Optional daily checks read the public GitHub VERSION file. Install updates manually.
+- Try the compact toolbar, thumbnail fades, themed file badges, grouped menus and shortcuts in empty folders.
+
+![Previewing a Q4 prefix on four Markdown files before renaming them](rename.png)
+
 ## Explore Folio+
 
 Use **Settings** to choose Classic, Modern or Monochrome, switch between single-click and double-click opening, or start on Dashboard. Right-click a folder to give it a color from the current palette.
 
 | Light theme | Appearance and behavior |
 | --- | --- |
-| ![Grid in Catppuccin Latte](light.png) | ![Folio+ Settings showing appearance choices and toggles](settings.png) |
+| ![Grid in Catppuccin Latte](light.png) | ![Folio+ General preferences and the About button](settings.png) |
 | **Dashboard** | **Preview panel** |
 | ![Frequent folders and recent documents](dashboard.png) | ![A Markdown file and its details beside the grid](preview.png) |
 
@@ -92,6 +98,11 @@ Pinned tabs reopen when you start Folio+ without a folder. Unpin a tab before cl
 
 | Action | Control |
 | --- | --- |
+| Command palette | Ctrl+Shift+P |
+| Advanced search | Ctrl+Alt+F |
+| Quick Look | Space, then Left or Right |
+| Split panes | Ctrl+Alt+N |
+| Focus mode | F11 |
 | New tab or open a folder in a tab | Ctrl+T or right-click a folder |
 | Reopen a closed tab | Ctrl+Shift+T or the curved arrow beside + (last 20 in this window) |
 | Switch tabs | Ctrl+Tab and Ctrl+Shift+Tab |

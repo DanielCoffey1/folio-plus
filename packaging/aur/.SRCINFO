@@ -8,6 +8,6 @@ pkgbase = folio-plus
 	depends = folio
 	depends = python
 	source = https://github.com/DanielCoffey1/folio-plus/releases/download/v1.5.0-rc1/folio-plus-1.5.0-rc1-x86_64.tar.gz
-	sha256sums = c76f59cea565531fbb3d1e5105c0f6033f00396ec070c1ea1b2323c54ef13d47
+	sha256sums = 97f94685bde6b1f13ea1783844e16b2fedbeb8914fc415d3f7384fb5a65cedfa
 
 pkgname = folio-plus
