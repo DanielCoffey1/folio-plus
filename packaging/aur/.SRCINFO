@@ -1,0 +1,13 @@
+pkgbase = folio-plus
+	pkgdesc = Theme-aware Folio with tabs, favorites and optional preview panel for Omarchy
+	pkgver = 1.2.0rc1
+	pkgrel = 1
+	url = https://github.com/DanielCoffey1/folio-plus
+	arch = x86_64
+	license = MIT
+	depends = folio
+	depends = python
+	source = https://github.com/DanielCoffey1/folio-plus/releases/download/v1.2.0-rc1/folio-plus-1.2.0-rc1-x86_64.tar.gz
+	sha256sums = fb2d123f8617aac61f9deeaf83d2ae1750a9a5c5988ebcf11aff11d64cc59b8c
+
+pkgname = folio-plus

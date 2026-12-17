@@ -1,1 +1,4 @@
 /build/
+/dist/
+/packaging/aur/*.tar.*
+/packaging/aur/*.log

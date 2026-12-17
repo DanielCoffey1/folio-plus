@@ -5,6 +5,30 @@ A Finder-inspired customization of [Folio](https://github.com/omacom/folio) for 
 ![Folio+ grid with the dark Omarchy palette](dark.png)
 ![The same folders in Catppuccin Latte](light.png)
 
+## 1.2.0-rc1 local test build
+
+The public installer on main still installs the published version. To try the code from this checkout, run `./build.sh && ./test.sh && python3 setup.py install` as your user. Run `python3 ~/.local/state/folio-plus/setup.py uninstall` to restore previous launchers and shortcuts.
+
+| Action | Control |
+| --- | --- |
+| New tab or open a folder in a tab | Ctrl+T or right-click a folder |
+| Switch tabs | Ctrl+Tab and Ctrl+Shift+Tab |
+| Close a split or extra tab | Ctrl+W |
+| Toggle grid/list preview | Alt+P |
+| Dashboard | Ctrl+Shift+H |
+| Settings | Ctrl+, |
+| Set a custom color | Right-click a folder and choose Folder Color |
+| Add to Favorites | Ctrl+P or drop onto the pin target |
+| Go to an ancestor | Click a breadcrumb |
+
+The dashboard combines Folio Recents with up to ten frequent folders, falling back to favorites and home folders. Visit counts for up to 50 paths stay in the local Folio settings. Turn off remembering and clear the history in Settings. The status bar counts selected file bytes without recursively scanning folders. The inspector needs 510 pixels of pane width. Columns have their own built-in preview.
+
+### Packaging
+
+Run `TESTING=ON ./build.sh` and `./test.sh` before packaging. Run `./package.sh` to generate a stripped archive and SHA-256 checksum in dist. Extract that archive, change to the extracted directory and run `python3 setup.py install` to install without compiling.
+
+The workflow checks the pinned revision on pushes and pull requests and tries upstream HEAD weekly. A matching version tag prepares a draft release. Use `./packaging/prepare-aur.sh` with the exact release archive in dist to refresh the package checksum, metadata and local Arch package. After installing the Arch package, run `cd /usr/share/folio-plus && python3 setup.py install` as the desktop user to activate it. Re-run activation after package updates. The binary download script and AUR recipe require a published release before remote installation works.
+
 ## What changes
 
 - Distinct folder icons for Downloads, Documents, Pictures, Music, Videos and Projects

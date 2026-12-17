@@ -1,22 +1,113 @@
+diff --git i/src/FileMenu.qml w/src/FileMenu.qml
+index c13b055..8aa8fca 100644
+--- i/src/FileMenu.qml
++++ w/src/FileMenu.qml
+@@ -19,6 +19,8 @@ FolioMenu {
+     // The folder the click happened in.
+     property string folder
+ 
++    signal customize(string path)
++    signal tabRequested(string path)
+     signal renameRequested(var target)
+     signal newFolderRequested(string folder)
+     signal deleteRequested(var paths)
+@@ -168,6 +170,16 @@ FolioMenu {
+         keys: "Ctrl+P"
+         onTriggered: fileMenu.pinRequested(fileMenu.target.path)
+     }
++    FolioMenuItem {
++        shown: !chooser && fileMenu.forFolder && !fileMenu.trashView
++        text: "Open in New Tab"
++        onTriggered: fileMenu.tabRequested(fileMenu.target.path)
++    }
++    FolioMenuItem {
++        shown: !chooser && fileMenu.forFolder && !fileMenu.trashView
++        text: "Folder Color…"
++        onTriggered: fileMenu.customize(fileMenu.target.path)
++    }
+     // A folder of home's hidden from its sidebar section goes back there.
+     FolioMenuItem {
+         shown: fileMenu.forFolder && places.hiddenFromHome(fileMenu.target.path)
+diff --git i/src/FileRow.qml w/src/FileRow.qml
+index adf145b..5cba10b 100644
+--- i/src/FileRow.qml
++++ w/src/FileRow.qml
+@@ -8,6 +8,8 @@ import "Format.js" as Format
+ // glyph, the name, and in the list the size and date beside it.
+ Item {
+     id: row
++    readonly property var shell: Window.window
++    readonly property bool singleClick: !!shell && !!shell.prefs && shell.prefs.clickOnce && !chooser
+ 
+     required property int index
+     required property string name
+@@ -160,7 +162,7 @@ Item {
+                 visible: !thumb.visible
+                 name: row.glyph
+                 size: Math.round(16 * row.zoom)
+-                color: row.isDir && !row.cut ? theme.accent : theme.secondaryForeground
++                color: row.isDir && !row.cut && row.shell && row.shell.tone ? row.shell.tone(row.path,row.name) : theme.secondaryForeground
+             }
+         }
+         // The name and the date are aligned explicitly, so that they're
+@@ -229,8 +231,11 @@ Item {
+     readonly property point tapScenePosition: tap.point.scenePosition
+     TapHandler {
+         id: tap
+-        onTapped: row.clicked(tap.point.modifiers)
+-        onDoubleTapped: if (tap.point.modifiers === Qt.NoModifier) row.activated()
++        onTapped: {
++                row.clicked(tap.point.modifiers)
++                if (row.singleClick && tap.point.modifiers === Qt.NoModifier) row.activated()
++            }
++        onDoubleTapped: if (!row.singleClick && tap.point.modifiers === Qt.NoModifier) row.activated()
+     }
+ 
+     // Like the tiles: dragged, a row is a file for the sidebar or another
 diff --git i/src/FileTile.qml w/src/FileTile.qml
-index 3a794a2..5d64475 100644
+index 3a794a2..622e7c2 100644
 --- i/src/FileTile.qml
 +++ w/src/FileTile.qml
-@@ -10,6 +10,13 @@ import "Format.js" as Format
+@@ -10,7 +10,22 @@ import "Format.js" as Format
  // items are their icon.
  Item {
      id: tile
++    readonly property var shell: Window.window
++    readonly property bool singleClick: !!shell && !!shell.prefs && shell.prefs.clickOnce && !chooser
 +    Rectangle {
 +        anchors.fill: parent
 +        anchors.margins: 4
-+        radius: 12
++        radius: tile.classic ? 0 : 12
++        Behavior on color { enabled: tile.animate; ColorAnimation { duration: 115 } }
 +        color: tile.selected || tile.dropLit ? Qt.alpha(theme.accent,0.24) : hover.hovered ? Qt.alpha(theme.foreground,0.07) : "transparent"
 +        border.color: tile.selected || tile.cursor || tile.dropLit ? theme.accent : "transparent"
 +    }
  
++    readonly property bool classic: !!shell && !!shell.prefs && shell.prefs.appearance === "Classic"
++    readonly property bool animate: !!shell && !!shell.prefs && shell.prefs.motion
++    readonly property string special: /\.(desktop|appimage)$/i.test(name) ? "application"
++        : /\.(sh|bash|zsh|fish|ps1)$/i.test(name) ? "executable"
++        : kind === "archive" ? "archive" : ""
      required property int index
      property real zoom: 1
-@@ -94,8 +101,10 @@ Item {
+     required property string name
+@@ -76,12 +91,13 @@ Item {
+             id: art
+             width: 128
+             height: 92
+-            scale: tile.zoom
++            scale: tile.zoom * (hover.hovered && tile.animate ? 1.035 : 1)
++            Behavior on scale { enabled: tile.animate; NumberAnimation { duration: 135; easing.type: Easing.OutCubic } }
+             transformOrigin: Item.TopLeft
+ 
+             Loader {
+                 anchors.fill: parent
+-                sourceComponent: tile.isDir ? folderArt : tile.kind === "item" ? itemArt : fileArt
++                sourceComponent: tile.isDir ? (tile.classic ? quietFolder : folderArt) : tile.special ? symbolArt : tile.kind === "item" ? itemArt : fileArt
+             }
+ 
+         }
+@@ -94,8 +110,10 @@ Item {
          anchors.horizontalCenter: parent.horizontalCenter
          width: parent.width - 28
          text: tile.name
@@ -29,7 +120,34 @@ index 3a794a2..5d64475 100644
          horizontalAlignment: Text.AlignHCenter
          wrapMode: Text.WrapAtWordBoundaryOrAnywhere
          maximumLineCount: 2
-@@ -211,18 +220,33 @@ Item {
+@@ -187,8 +205,11 @@ Item {
+ 
+         TapHandler {
+             id: tap
+-            onTapped: tile.clicked(tap.point.modifiers)
+-            onDoubleTapped: if (tap.point.modifiers === Qt.NoModifier) tile.activated()
++            onTapped: {
++                tile.clicked(tap.point.modifiers)
++                if (tile.singleClick && tap.point.modifiers === Qt.NoModifier) tile.activated()
++            }
++            onDoubleTapped: if (!tile.singleClick && tap.point.modifiers === Qt.NoModifier) tile.activated()
+         }
+     }
+ 
+@@ -208,21 +229,43 @@ Item {
+     }
+ 
+     // Folders are a plain card, nothing on it; the name below says the rest.
++    Component {
++        id: quietFolder
++        Shape {
++            ShapePath {
++                fillColor: tile.shell.tone(tile.path,tile.name)
++                strokeColor: tile.current ? theme.accent : "transparent"
++                PathSvg { path: tile.folderPath(0) }
++            }
++        }
++    }
      Component {
          id: folderArt
  
@@ -48,10 +166,7 @@ index 3a794a2..5d64475 100644
 +        Item {
 +            id: folder
 +            readonly property string category: tile.name.toLowerCase()
-+            readonly property color tone: ({
-+                downloads: theme.cyan, documents: theme.blue, pictures: theme.magenta,
-+                music: theme.red, videos: theme.orange, projects: theme.yellow
-+            })[category] || theme.accent
++            readonly property color tone: tile.shell && tile.shell.tone ? tile.shell.tone(tile.path,tile.name) : theme.accent
 +            readonly property color ink: tone.hslLightness > 0.57
 +                ? (theme.background.hslLightness < theme.foreground.hslLightness ? theme.background : theme.foreground)
 +                : (theme.background.hslLightness < theme.foreground.hslLightness ? theme.foreground : theme.background)
@@ -75,12 +190,182 @@ index 3a794a2..5d64475 100644
              }
          }
      }
+@@ -514,7 +557,7 @@ Item {
+                     anchors.horizontalCenter: parent.horizontalCenter
+                     anchors.verticalCenter: parent.verticalCenter
+                     anchors.verticalCenterOffset: tile.extension.length > 0 ? -8 : 0
+-                    name: Format.kindGlyph(tile.kind)
++                    name: tile.special || Format.kindGlyph(tile.kind)
+                     size: 40
+                     scaled: false
+                     stroke: 1.4
+diff --git i/src/FolderColumns.qml w/src/FolderColumns.qml
+index 3197858..42368cc 100644
+--- i/src/FolderColumns.qml
++++ w/src/FolderColumns.qml
+@@ -27,7 +27,7 @@ FocusScope {
+         return Math.min(preferred, Math.max(minReadable, Math.floor(flick.width)))
+     }
+     readonly property int columnStep: columnWidth + 1
+-    onColumnStepChanged: Qt.callLater(view.revealEnd, true)
++    onColumnStepChanged: deferredReveal.restart()
+     readonly property int rowHeight: Math.round(32 * zoom * theme.textScale)
+     function keepCurrentInView() {
+         if (here.currentIndex >= 0) {
+@@ -281,9 +281,10 @@ FocusScope {
+             revealing = false
+         loadColumns()
+     }
++    Timer { id: deferredReveal; interval: 0; onTriggered: view.revealEnd(true) }
+     function revealEnd(forceLayout) { reveal(true, forceLayout) }
+     function revealIfNeeded() { reveal(false, true) }
+-    LayoutMirroring.onEnabledChanged: Qt.callLater(view.revealEnd, true)
++    LayoutMirroring.onEnabledChanged: deferredReveal.restart()
+     function enter() {
+         if (view.selected.isDir && (insideFolder.loading || insideFolder.count > 0 || insideFolder.error.length > 0))
+             backend.navigate(view.selected.path)
 diff --git i/src/FolderPane.qml w/src/FolderPane.qml
-index 113687a..7618795 100644
+index 113687a..fd965d2 100644
 --- i/src/FolderPane.qml
 +++ w/src/FolderPane.qml
-@@ -922,6 +922,8 @@ FocusScope {
+@@ -15,6 +15,8 @@ FocusScope {
+     readonly property bool active: !!host && host.activePane === pane
+     readonly property var paneBackend: backend
+     readonly property var paneFileOps: fileOps
++    property bool dashboard: false
++    readonly property bool showInspector: !chooser && !!host && !!host.prefs && host.prefs.inspector && viewMode !== "columns" && active && width >= 510
+     property bool closable: false
+     signal closeRequested()
+     // Each sort order, for the sidebar's button and its menu, and for Ctrl+S
+@@ -78,7 +80,7 @@ FocusScope {
+     // Whether a path is being typed in the pane's bar.
+     readonly property bool editingPath: pathBar.editing
+     // Whether a modal dialog or the shortcuts overlay covers the pane.
+-    readonly property bool modalOpen: asking || (!!host && (!!host.helpVisible || !!host.chooserAsking))
++    readonly property bool modalOpen: asking || (!!host && (host.optionsOpen || !!host.helpVisible || !!host.chooserAsking))
+     readonly property bool typing: modalOpen || pathBar.editing || pathBar.searchFocused || (!!host && !!host.chooserTyping)
+     // Whether one of the pane's dialogs is up, waiting on an answer.
+     readonly property bool asking: (!!dialogLoader.item && dialogLoader.item.visible)
+@@ -311,6 +313,11 @@ FocusScope {
+     Connections {
+         target: backend
+         function onPathChanged() {
++            pane.dashboard = false
++            if (pane.host && pane.host.prefs) {
++                pane.host.visit(backend.path)
++                if (pane.host.prefs.motion) fade.restart()
++            }
+             if (dialogLoader.item && dialogLoader.item.creating)
+                 dialogLoader.item.close()
+         }
+@@ -480,6 +487,8 @@ FocusScope {
+         function onNewFolderRequested(folder) { pane.openNewFolder(folder) }
+         function onDeleteRequested(paths) { pane.confirmDelete(paths) }
+         function onEmptyTrashRequested() { pane.emptyTrash() }
++        function onCustomize(path) { pane.host.chooseColor(path) }
++        function onTabRequested(path) { pane.host.addTab(path) }
+         function onPinRequested(path) { pane.togglePin(path) }
+         function onBurnRequested(path, drive) { pane.confirmBurn(path, drive) }
+         function onOpenWithRequested(path, mime) { pane.openOpenWith(path, mime) }
+@@ -756,6 +765,37 @@ FocusScope {
+             }
+         }
+ 
++        ColumnLayout {
++            visible: pane.dashboard
++            Layout.fillWidth: true
++            Layout.leftMargin: 20
++            Layout.rightMargin: 20
++            spacing: 6
++            Label { text: "Frequent folders"; font.bold: true; color: theme.accent }
++            ListView {
++                Layout.fillWidth: true
++                Layout.preferredHeight: 48
++                clip: true
++                orientation: ListView.Horizontal
++                spacing: 8
++                model: {
++                    if (!pane.dashboard || !pane.host) return []
++                    const counts = JSON.parse(pane.host.prefs.visits)
++                    const rows = Object.keys(counts).sort((a,b) => counts[b]-counts[a])
++                    for (const f of places.pinned.concat(places.places))
++                        if (!rows.includes(f.path)) rows.push(f.path)
++                    return rows.slice(0,10)
++                }
++                delegate: Button {
++                    required property string modelData
++                    text: modelData.split("/").pop()
++                    ToolTip.visible: hovered
++                    ToolTip.text: modelData
++                    onClicked: backend.navigate(modelData)
++                }
++            }
++            Label { text: "Recent files"; font.bold: true; color: theme.accent }
++        }
+         Item { implicitHeight: 16 }
+ 
+         // Columns, list or grid: each takes the folder's model and keeps the
+@@ -767,7 +807,7 @@ FocusScope {
+             Layout.fillWidth: true
+             Layout.fillHeight: true
+             Layout.leftMargin: pane.viewMode === "grid" ? 24 : pane.viewMode === "list" ? 20 : 0
+-            Layout.rightMargin: pane.viewMode === "columns" ? 0 : 24
++            Layout.rightMargin: pane.viewMode === "columns" ? 0 : 24 + inspector.width
+             source: pane.viewMode === "list" ? "FolderList.qml"
+                   : pane.viewMode === "columns" ? "FolderColumns.qml"
+                   : "FolderGrid.qml"
+@@ -807,7 +847,7 @@ FocusScope {
+                 readonly property bool searching: backend.folder.loading && backend.folder.query.length > 0
+                 visible: pane.viewMode !== "columns" && backend.folder.count === 0
+                       && (!backend.folder.loading || searching) && backend.folder.error.length === 0
+-                text: searching ? qsTr("Searching…")
++                text: pane.dashboard && !searching && !backend.folder.query && !backend.folder.narrow ? "No recent files yet" : searching ? qsTr("Searching…")
+                     : backend.folder.query || backend.folder.narrow
+                       ? qsTr("Nothing matches “%1”").arg(backend.folder.query || backend.folder.narrow)
+                     : plugins.views[backend.path] && plugins.views[backend.path].empty
+@@ -920,8 +960,49 @@ FocusScope {
+     // Drawn over the window's top bar. It reaches back over the sidebar for
+     // the first pane, so the path starts at the window's edge. Mirrored,
      // the sidebar is on the right.
++    NumberAnimation {
++        id: fade
++        target: view
++        property: "opacity"
++        from: 0.72
++        to: 1
++        duration: 145
++    }
++    Loader {
++        id: inspector
++        active: pane.showInspector
++        width: active ? Math.min(335, Math.round(pane.width*0.41)) : 0
++        anchors.right: parent.right
++        anchors.top: parent.top
++        anchors.topMargin: pathBar.implicitHeight
++        anchors.bottom: parent.bottom
++        clip: true
++        sourceComponent: Rectangle {
++            color: Qt.tint(theme.background, Qt.alpha(theme.foreground,0.04))
++            Label {
++                anchors.centerIn: parent
++                visible: !pane.current.path
++                text: "Select a file to preview"
++                color: theme.secondaryForeground
++            }
++            Flickable {
++                anchors.fill: parent
++                contentHeight: Math.max(height, 490)
++                boundsBehavior: Flickable.StopAtBounds
++                ScrollBar.vertical: ScrollBar {}
++                PreviewPane {
++                    width: inspector.width
++                    height: parent.height
++                    folderPane: pane
++                    onFinished: pane.focusView()
++                }
++            }
++        }
++    }
      PathBar {
          id: pathBar
 +        allowCreate: pane.fileKeys && !pane.inTrash
@@ -88,11 +373,32 @@ index 113687a..7618795 100644
          x: LayoutMirroring.enabled ? 0 : -pane.barLeft
          width: pane.barLeft + pane.width
          onEditDone: pane.focusView()
+diff --git i/src/Format.js w/src/Format.js
+index 81c061f..38f95b6 100644
+--- i/src/Format.js
++++ w/src/Format.js
+@@ -152,6 +152,8 @@ function itemGlyph(item, kind) {
+         return "folder"
+     if (k === "item")
+         return item.icon || "file"
++    if (/\.(desktop|appimage)$/i.test(item.name || "")) return "application"
++    if (/\.(sh|bash|zsh|fish|ps1)$/i.test(item.name || "")) return "executable"
+     return kindGlyph(k)
+ }
+ 
 diff --git i/src/Glyph.qml w/src/Glyph.qml
-index b274dee..75c6148 100644
+index b274dee..0528009 100644
 --- i/src/Glyph.qml
 +++ w/src/Glyph.qml
-@@ -81,6 +81,10 @@ Item {
+@@ -62,6 +62,7 @@ Item {
+         case "pictures": return box(3, 5, 18, 14, r) + "M3 16l5-5 4 4 3-3 6 6" + circle(16, 9, 1.5)
+         case "music": return "M9 17V5l11-2v12" + circle(6.5, 17, 2.5) + circle(17.5, 15, 2.5)
+         case "videos": return box(3, 5, 18, 14, r) + "M10 9v6l5-3z"
++        case "application": return box(3,4,18,16,3) + "M3 9h18M7 6.5h0.2M10 6.5h0.2M10 12l5 2.5-5 2.5z"
+         case "archive": return box(3, 4, 18, 16, r) + "M3 9h18M12 9v8M9.5 12h2.5M12 15h2.5"
+         case "disc": return circle(12, 12, 9) + circle(12, 12, 2.5) + "M6.7 10.6A5.5 5.5 0 0 1 10.6 6.7M17.3 13.4A5.5 5.5 0 0 1 13.4 17.3"
+         case "code": return "M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 6l-3 12"
+@@ -81,6 +82,10 @@ Item {
          case "tailnet": return circle(12, 5, 2.5) + circle(5, 18, 2.5) + circle(19, 18, 2.5) + "M10.8 7.2L6.2 15.8M13.2 7.2l4.6 8.6M7.5 18h9"
          case "folder": return folderBox()
          case "back": return "M15 6l-6 6 6 6"
@@ -129,8 +435,228 @@ index d32afc8..b0c64f5 100644
                   : button.active ? theme.brightForeground
                   : button.quiet && !button.hovered ? Qt.alpha(theme.secondaryForeground, 0.6)
                   : theme.foreground
+diff --git i/src/Main.qml w/src/Main.qml
+index 5e6c8a3..b65ca85 100644
+--- i/src/Main.qml
++++ w/src/Main.qml
+@@ -3,6 +3,7 @@ import QtQuick.Controls
+ import QtQuick.Controls.Material
+ import QtQuick.Layouts
+ import QtCore
++import "Format.js" as Format
+ 
+ // The window: one bar across the top, under it the sidebar, one folder pane
+ // or two side by side (Ctrl+Alt+N splits, Ctrl+W closes the right one).
+@@ -73,6 +74,121 @@ ApplicationWindow {
+ 
+     // The pane keys, the sidebar and the details go to.
+     property var activePane: leftPane
++    property var tabs: [leftPane]
++    property var primary: leftPane
++    property string colorTarget: ""
++    readonly property bool optionsOpen: preferences.visible || palette.visible
++    property alias prefs: preferencesStore
++    Settings {
++        id: preferencesStore
++        category: "FolioPlus"
++        property string appearance: "Modern"
++        property bool clickOnce: false
++        property bool inspector: false
++        property bool statusBar: true
++        property bool motion: true
++        property bool startDashboard: false
++        property string colors: "{}"
++        property string visits: "{}"
++        property bool rememberFolders: true
++    }
++    function tone(path, name) {
++        if (prefs.appearance === "Monochrome") return theme.accent
++        const key = JSON.parse(prefs.colors)[path]
++        if (key) return theme[key]
++        if (prefs.appearance === "Classic") return theme.folderFill
++        return ({downloads: theme.cyan, documents: theme.blue, pictures: theme.magenta,
++                 music: theme.red, videos: theme.orange, projects: theme.yellow})[name.toLowerCase()] || theme.accent
++    }
++    function chooseColor(path) { colorTarget = path; palette.open() }
++    function visit(path) {
++        if (chooser || !prefs.rememberFolders || !path || !path.startsWith("/") || path === places.home || fileOps.inTrash(path)) return
++        const data = JSON.parse(prefs.visits)
++        data[path] = (data[path] || 0) + 1
++        const sorted = Object.keys(data).sort((a,b) => data[b] - data[a])
++        for (const key of sorted.slice(50)) delete data[key]
++        prefs.visits = JSON.stringify(data)
++    }
++    function dashboard() {
++        activePane.paneBackend.navigate("recent:")
++        activePane.dashboard = true
++        activePane.focusView()
++    }
++    Timer {
++        interval: 200
++        running: !chooser
++        onTriggered: if (win.prefs.startDashboard && win.activePane.paneBackend.path === places.home) win.dashboard()
++    }
++    function switchTab(p) {
++        if (!p || typing || !tabs.includes(p)) return
++        primary.visible = false
++        primary = p
++        p.visible = true
++        activePane = p
++        p.focusView()
++    }
++    function addTab(path) {
++        if (typing || chooser) return
++        const p = windows.openTab(win, path || activePane.paneBackend.path)
++        if (!p) return
++        p.parent = tabHost
++        p.anchors.fill = tabHost
++        p.barLeft = Qt.binding(() => sidebar.width + 1)
++        p.viewMode = activePane.viewMode
++        p.zoom = activePane.zoom
++        tabs = tabs.concat([p])
++        switchTab(p)
++    }
++    function removeTab(p) {
++        if (typing || tabs.length < 2 || p.asking || p.paneFileOps.busy || p.paneFileOps.queued) return
++        const i = tabs.indexOf(p)
++        if (i < 0) return
++        if (primary === p) switchTab(tabs[i+1] || tabs[i-1])
++        tabs = tabs.filter(t => t !== p)
++        if (p !== leftPane) windows.closeTab(win,p)
++        else if (p.paneBackend.previewing) p.paneBackend.togglePreview("")
++    }
++    Shortcut { sequence: "Ctrl+T"; enabled: !chooser && !win.typing; onActivated: win.addTab("") }
++    Shortcut { sequence: "Ctrl+Tab"; enabled: !chooser && !win.typing; onActivated: win.switchTab(win.tabs[(win.tabs.indexOf(win.primary)+1)%win.tabs.length]) }
++    Shortcut { sequence: "Ctrl+Shift+Tab"; enabled: !chooser && !win.typing; onActivated: win.switchTab(win.tabs[(win.tabs.indexOf(win.primary)+win.tabs.length-1)%win.tabs.length]) }
++    Shortcut { sequence: "Ctrl+,"; enabled: !chooser && !win.typing; onActivated: preferences.open() }
++    Shortcut { sequence: "Alt+P"; enabled: !chooser && !win.typing; onActivated: win.prefs.inspector = !win.prefs.inspector }
++    Shortcut { sequence: "Ctrl+Shift+H"; enabled: !chooser && !win.typing; onActivated: win.dashboard() }
++    PlusSettings { id: preferences; host: win }
++    Popup {
++        id: palette
++        anchors.centerIn: parent
++        modal: true
++        focus: true
++        padding: 22
++        background: Rectangle { radius: 16; color: theme.lighterBackground; border.color: theme.accent }
++        Column {
++            spacing: 12
++            Label { text: "Folder color"; font.bold: true }
++            Row {
++                spacing: 6
++                Repeater {
++                    model: ["accent","red","orange","yellow","green","cyan","blue","magenta"]
++                    delegate: RoundButton {
++                        required property string modelData
++                        width: 32; height: 32
++                        Accessible.name: modelData
++                        background: Rectangle { radius: 16; color: theme[parent.modelData]; border.width: parent.hovered ? 3 : 0; border.color: theme.foreground }
++                        onClicked: palette.save(modelData)
++                    }
++                }
++            }
++            Button { text: "Use default"; onClicked: palette.save("") }
++            Label { visible: win.prefs.appearance === "Monochrome"; text: "Switch to Modern to see custom colors." }
++        }
++        function save(key) {
++            const map = JSON.parse(win.prefs.colors)
++            if (key) map[win.colorTarget] = key
++            else delete map[win.colorTarget]
++            win.prefs.colors = JSON.stringify(map)
++            close()
++        }
++    }
+     // The right pane while the window is split.
+     property var rightPane: null
+     readonly property bool split: rightPane !== null
+@@ -114,16 +230,16 @@ ApplicationWindow {
+     function closeSplit() {
+         if (!rightPane)
+             return
+-        activePane = leftPane
++        activePane = primary
+         rightPane = null
+         windows.closeSplit(win)
+-        leftPane.focusView()
++        primary.focusView()
+     }
+ 
+     Shortcut { sequence: "?"; enabled: !win.typing || win.helpVisible; onActivated: win.helpVisible = !win.helpVisible }
+     Shortcut { sequence: "Escape"; enabled: win.helpVisible; onActivated: win.helpVisible = false }
+     Shortcut { sequence: "Ctrl+Alt+N"; enabled: !win.typing; onActivated: win.openSplit() }
+-    Shortcut { sequence: "Ctrl+W"; enabled: win.split && !win.rightPane.modalOpen && !(win.activePane && win.activePane.modalOpen); onActivated: win.closeSplit() }
++    Shortcut { sequence: "Ctrl+W"; enabled: win.split ? (!win.rightPane.modalOpen && !(win.activePane && win.activePane.modalOpen)) : (!win.typing && win.tabs.length > 1); onActivated: win.split ? win.closeSplit() : win.removeTab(win.primary) }
+     // Tab moves the keyboard: sidebar, left pane and its details column
+     // (while there's an app to pick there), right pane and its details, and
+     // around. Shift+Tab goes back.
+@@ -136,7 +252,7 @@ ApplicationWindow {
+         // keyboard.
+         const stops = [sidebar]
+         const details = []
+-        for (const pane of split ? [leftPane, rightPane] : [leftPane]) {
++        for (const pane of split ? [primary, rightPane] : [primary]) {
+             stops.push(pane)
+             if (pane.details && pane.details.takesKeyboard) {
+                 stops.push(pane.details)
+@@ -158,8 +274,38 @@ ApplicationWindow {
+             next.focusView()
+     }
+ 
++    PlusBar {
++        id: tools
++        host: win
++        width: parent.width
++        height: chooser ? 0 : 42
++        visible: !chooser
++        onConfigure: preferences.open()
++    }
++    Rectangle {
++        id: status
++        anchors.bottom: parent.bottom
++        width: parent.width
++        height: chooser || !win.prefs.statusBar ? 0 : 30
++        visible: height > 0
++        color: Qt.tint(theme.background, Qt.alpha(theme.foreground,0.045))
++        property var model: win.activePane ? win.activePane.paneBackend.folder : null
++        FolioText {
++            anchors.centerIn: parent
++            width: parent.width - 24
++            horizontalAlignment: Text.AlignHCenter
++            elide: Text.ElideRight
++            color: theme.foreground
++            size: 12
++            text: !status.model ? "" : status.model.count + (status.model.count === 1 ? " item" : " items")
++                + (status.model.selectedCount ? "   ·   " + status.model.selectedCount + " selected" + (status.model.selectedBytes > 0 ? "  (" + Format.size(status.model.selectedBytes) + ")" : "") : "")
++                + (status.model.availableBytes >= 0 ? "   ·   " + Format.free(status.model.availableBytes) : "")
++        }
++    }
+     Item {
+         anchors.fill: parent
++        anchors.topMargin: tools.height
++        anchors.bottomMargin: status.height
+         enabled: win.settled
+         opacity: win.settled ? 1 : 0
+         Behavior on opacity { NumberAnimation { duration: 100 } }
+@@ -190,9 +336,14 @@ ApplicationWindow {
+             }
+             Rectangle { Layout.topMargin: parent.parent.barHeight; Layout.fillHeight: true; implicitWidth: 1; color: Qt.alpha(theme.foreground, 0.12) }
+ 
+-            FolderPane {
+-                id: leftPane
+-                barLeft: sidebar.width + 1
++            Item {
++                id: tabHost
++                FolderPane {
++                    id: leftPane
++                    anchors.fill: parent
++                    barLeft: sidebar.width + 1
++                    focus: true
++                }
+                 Layout.fillWidth: true
+                 Layout.fillHeight: true
+                 focus: true
 diff --git i/src/PathBar.qml w/src/PathBar.qml
-index 2e7677b..b4751b6 100644
+index 2e7677b..574fe1f 100644
 --- i/src/PathBar.qml
 +++ w/src/PathBar.qml
 @@ -7,6 +7,8 @@ import QtQuick.Layouts
@@ -142,6 +668,26 @@ index 2e7677b..b4751b6 100644
  
      // Ctrl+L: the path as text to edit. Enter goes there (or connects to a
      // server's address), Escape cancels, Tab completes a folder name.
+@@ -278,7 +280,7 @@ Rectangle {
+                         FolioText {
+                             // No separator after / itself: "/ run", not "/ / run".
+                             visible: crumb.index > 0 && !(crumb.index === 1 && backend.crumbs[0].name === "/")
+-                            text: "/"
++                            text: "›"
+                             color: Qt.alpha(theme.foreground, 0.35)
+                             size: 14
+                         }
+@@ -296,8 +298,8 @@ Rectangle {
+                                 anchors.fill: parent
+                                 anchors.margins: -4
+                                 z: -1
+-                                visible: crumbDrop.lit
+-                                radius: Math.min(4, theme.radius)
++                                visible: crumbDrop.lit || crumbMouse.containsMouse
++                                radius: 6
+                                 color: Qt.alpha(theme.accent, 0.16)
+                                 border.width: 1
+                                 border.color: theme.accent
 @@ -331,7 +333,26 @@ Rectangle {
          // Mirrored, back points right.
          Row {
@@ -158,20 +704,166 @@ index 2e7677b..b4751b6 100644
 +            IconButton {
 +                visible: bar.width > 400
 +                glyph: "findFiles"
-+                text: qsTr("Search this folder")
++                text: qsTr("Search this folder and below")
 +                onClicked: bar.search()
 +            }
 +            IconButton {
 +                visible: bar.width > 240
 +                glyph: "parentFolder"
-+                text: qsTr("Up one folder")
++                text: qsTr("Move Up")
 +                onClicked: { bar.stopEditing(); backend.goUp() }
 +            }
              IconButton {
                  objectName: "backButton"
                  implicitWidth: Math.round(28 * theme.textScale)
+diff --git i/src/PlusBar.qml w/src/PlusBar.qml
+new file mode 100644
+index 0000000..3d969c6
+--- /dev/null
++++ w/src/PlusBar.qml
+@@ -0,0 +1,74 @@
++import QtQuick
++import QtQuick.Controls
++import QtQuick.Layouts
++
++Rectangle {
++    id: bar
++    required property var host
++    signal configure()
++    color: Qt.tint(theme.background, Qt.alpha(theme.foreground, 0.055))
++    component ActionButton: AbstractButton {
++        id: button
++        property bool lit: false
++        implicitHeight: 32
++        implicitWidth: label.implicitWidth + 22
++        focusPolicy: Qt.NoFocus
++        background: Rectangle {
++            color: button.lit ? Qt.alpha(theme.accent,0.23) : button.hovered ? Qt.alpha(theme.foreground,0.09) : "transparent"
++            radius: 8
++            Behavior on color { enabled: bar.host.prefs.motion; ColorAnimation { duration: 110 } }
++        }
++        contentItem: Text {
++            id: label
++            font.family: "Sans Serif"
++            font.pixelSize: 14
++            color: button.lit ? theme.brightForeground : theme.foreground
++            horizontalAlignment: Text.AlignHCenter
++            verticalAlignment: Text.AlignVCenter
++            textFormat: Text.PlainText
++            text: button.text
++            elide: Text.ElideRight
++        }
++    }
++    RowLayout {
++        anchors.fill: parent
++        anchors.leftMargin: 10
++        anchors.rightMargin: 10
++        spacing: 5
++        ActionButton { text: "Dashboard"; onClicked: bar.host.dashboard() }
++        ListView {
++            id: strip
++            Layout.fillWidth: true
++            Layout.preferredHeight: 32
++            orientation: ListView.Horizontal
++            clip: true
++            spacing: 4
++            model: bar.host.tabs
++            currentIndex: bar.host.tabs.indexOf(bar.host.primary)
++            onCountChanged: Qt.callLater(() => positionViewAtIndex(currentIndex,ListView.Contain))
++            delegate: Rectangle {
++                required property var modelData
++                width: Math.max(110,Math.min(195,(strip.width - strip.spacing * strip.count)/Math.max(1,strip.count)))
++                height: 32
++                radius: 8
++                color: modelData === bar.host.primary ? theme.background : "transparent"
++                ActionButton {
++                    width: parent.width - (strip.count > 1 ? 28 : 0)
++                    text: modelData ? (modelData.dashboard ? "Dashboard" : modelData.paneBackend.title) : ""
++                    onClicked: bar.host.switchTab(modelData)
++                }
++                ActionButton {
++                    anchors.right: parent.right
++                    width: 28
++                    visible: strip.count > 1
++                    text: "×"
++                    Accessible.name: "Close tab"
++                    onClicked: bar.host.removeTab(modelData)
++                }
++            }
++        }
++        ActionButton { text: "+"; Accessible.name: "New tab"; onClicked: bar.host.addTab("") }
++        ActionButton { text: "Preview"; lit: bar.host.prefs.inspector; onClicked: bar.host.prefs.inspector = !lit }
++        ActionButton { text: "Settings"; onClicked: bar.configure() }
++    }
++}
+diff --git i/src/PlusSettings.qml w/src/PlusSettings.qml
+new file mode 100644
+index 0000000..4ce1a51
+--- /dev/null
++++ w/src/PlusSettings.qml
+@@ -0,0 +1,60 @@
++import QtQuick
++import QtQuick.Controls
++import QtQuick.Layouts
++
++Popup {
++    id: panel
++    required property var host
++    readonly property var prefs: host.prefs
++    anchors.centerIn: parent
++    width: Math.min(460,host.width-40)
++    height: Math.min(content.implicitHeight+40,host.height-40)
++    padding: 20
++    modal: true
++    focus: true
++    background: Rectangle { color: theme.lighterBackground; radius: 18; border.color: Qt.alpha(theme.foreground,0.25) }
++    contentItem: Flickable {
++        clip: true
++        contentHeight: content.implicitHeight
++        boundsBehavior: Flickable.StopAtBounds
++        ScrollBar.vertical: ScrollBar {}
++        ColumnLayout {
++            id: content
++            width: parent.width
++            spacing: 3
++            RowLayout {
++                Label { text: "Folio+"; font.pixelSize: 23; font.bold: true; Layout.fillWidth: true }
++                Button { text: "Done"; onClicked: panel.close() }
++            }
++            Label { text: "Appearance"; color: theme.accent }
++            RowLayout {
++                Repeater {
++                    model: ["Classic","Modern","Monochrome"]
++                    Button {
++                        required property string modelData
++                        text: modelData
++                        highlighted: panel.prefs.appearance === modelData
++                        onClicked: panel.prefs.appearance = modelData
++                        Layout.fillWidth: true
++                    }
++                }
++            }
++            Repeater {
++                model: [{key:"inspector",label:"Preview panel in grid and list views"},
++                        {key:"statusBar",label:"Show status bar"},
++                        {key:"clickOnce",label:"Open files and folders with one click"},
++                        {key:"motion",label:"Animate tiles and folder transitions"},
++                        {key:"rememberFolders",label:"Remember frequent folders"},
++                        {key:"startDashboard",label:"Start on Dashboard when opening Home"}]
++                Switch {
++                    required property var modelData
++                    Layout.fillWidth: true
++                    text: modelData.label
++                    checked: panel.prefs[modelData.key]
++                    onToggled: panel.prefs[modelData.key] = checked
++                }
++            }
++            Button { text: "Clear frequent folders"; onClicked: panel.prefs.visits = "{}" }
++        }
++    }
++}
 diff --git i/src/Sidebar.qml w/src/Sidebar.qml
-index 469ed84..064e50a 100644
+index 469ed84..fca50c7 100644
 --- i/src/Sidebar.qml
 +++ w/src/Sidebar.qml
 @@ -8,7 +8,7 @@ import "Format.js" as Format
@@ -183,7 +875,28 @@ index 469ed84..064e50a 100644
      // A long sidebar scrolls inside itself instead of spilling over the
      // status bar below it.
      clip: true
-@@ -369,7 +369,7 @@ Rectangle {
+@@ -82,8 +82,9 @@ Rectangle {
+     // Each plugin section's rows, then the row for its view.
+     function sectionRows(section) { return section.view ? section.rows.concat([section.view]) : section.rows }
+     readonly property var pluginRows: plugins.sections.reduce((all, section) => all.concat(sectionRows(section)), [])
+-    readonly property var rows: [].concat(places.places, places.pinned, places.views, places.devices, pluginRows)
+-    readonly property int pinnedAt: places.places.length
++    readonly property var homeFolders: places.places.filter(folder => !places.pinned.some(pin => pin.path === folder.path))
++    readonly property var rows: [].concat(sidebar.homeFolders, places.pinned, places.views, places.devices, pluginRows)
++    readonly property int pinnedAt: sidebar.homeFolders.length
+     readonly property int viewsAt: pinnedAt + places.pinned.length
+     readonly property int devicesAt: viewsAt + places.views.length
+     readonly property int pluginsAt: devicesAt + places.devices.length
+@@ -259,7 +260,7 @@ Rectangle {
+     readonly property string activePath: {
+         let best = ""
+         const here = sidebar.target.path
+-        for (const list of [places.places, places.pinned, places.views, places.devices,
++        for (const list of [sidebar.homeFolders, places.pinned, places.views, places.devices,
+                             plugins.sections.filter(section => section.view).map(section => section.view)]) {
+             for (const p of list) {
+                 if (p.path && p.path !== "/" && (here === p.path || here.startsWith(p.path + "/")) && p.path.length > best.length)
+@@ -369,7 +370,7 @@ Rectangle {
          Accessible.name: text
  
          background: Rectangle {
@@ -192,7 +905,7 @@ index 469ed84..064e50a 100644
              color: row.active || row.dropLit ? Qt.alpha(theme.accent, 0.16)
                   : row.hovered && row.enabled ? Qt.alpha(theme.foreground, 0.06) : "transparent"
              border.width: row.dropLit ? 2 : row.keyed ? 1 : 0
-@@ -391,7 +391,7 @@ Rectangle {
+@@ -391,7 +392,7 @@ Rectangle {
                  name: row.mark && row.mark.icon ? row.mark.icon : row.glyph
                  opacity: !row.glyph ? 0 : row.dimmed && !row.hovered && !row.keyed ? 0.65 : 1
                  color: row.active ? theme.brightForeground
@@ -201,7 +914,7 @@ index 469ed84..064e50a 100644
              }
              ColumnLayout {
                  Layout.fillWidth: true
-@@ -402,6 +402,8 @@ Rectangle {
+@@ -402,6 +403,8 @@ Rectangle {
                      Layout.fillWidth: true
                      horizontalAlignment: Text.AlignLeft
                      text: row.text
@@ -210,7 +923,30 @@ index 469ed84..064e50a 100644
                      elide: Text.ElideRight
                      color: row.active ? theme.brightForeground
                           : row.dimmed && !row.hovered && !row.keyed ? theme.secondaryForeground : theme.foreground
-@@ -577,7 +579,7 @@ Rectangle {
+@@ -500,7 +503,7 @@ Rectangle {
+             }
+             Repeater {
+                 id: homeRows
+-                model: places.places
++                model: sidebar.homeFolders
+                 PlaceRow {
+                     id: homeRow
+                     required property var modelData
+@@ -521,7 +524,7 @@ Rectangle {
+             // Pinned folders from anywhere, kept in Folio's bookmarks. While a
+             // folder is dragged over the sidebar, the section shows (even
+             // empty) as the place to drop it.
+-            SectionLabel { text: qsTr("Pinned"); visible: places.pinned.length > 0 || sidebar.dragging }
++            SectionLabel { text: String(translator.language || "en").startsWith("en") ? "Favorites" : qsTr("Pinned") }
+             Repeater {
+                 id: pinRows
+                 model: places.pinned
+@@ -573,11 +576,11 @@ Rectangle {
+             Rectangle {
+                 Layout.fillWidth: true
+                 implicitHeight: Math.max(34, Math.round(28 * theme.textScale), Math.ceil(dropPinLabel.implicitHeight) + 10)
+-                visible: sidebar.dragging
++                visible: sidebar.dragging || !places.pinned.length
                  color: Qt.alpha(theme.accent, pinDrop.containsDrag ? 0.22 : 0.08)
                  border.width: pinDrop.containsDrag ? 2 : 1
                  border.color: theme.accent
@@ -219,11 +955,144 @@ index 469ed84..064e50a 100644
                  FolioText {
                      id: dropPinLabel
                      anchors.centerIn: parent
+@@ -650,6 +653,22 @@ Rectangle {
+                     active: !!modelData.path && sidebar.activePath === modelData.path
+                     dimmed: unmounted && !eject.hovered && !mounting
+                     onClicked: sidebar.openDrive(modelData)
++                    Rectangle {
++                        visible: driveRow.modelData.total > 0 && driveRow.modelData.free >= 0
++                        anchors.bottom: parent.bottom
++                        anchors.left: parent.left
++                        anchors.leftMargin: 38
++                        width: Math.max(0,parent.width - 50)
++                        height: 3
++                        radius: 2
++                        color: Qt.alpha(theme.foreground,0.12)
++                        Rectangle {
++                            width: parent.visible ? parent.width * Math.max(0,Math.min(1,1-driveRow.modelData.free/driveRow.modelData.total)) : 0
++                            height: parent.height
++                            radius: 2
++                            color: width > parent.width * 0.9 ? theme.red : theme.accent
++                        }
++                    }
+                     detail: {
+                         translator.language // Re-read when the language (and so its digits) changes.
+                         return modelData.free < 0 ? "" : Format.free(modelData.free)
+diff --git i/src/foldermodel.cpp w/src/foldermodel.cpp
+index 4ea19d0..2ee9cf6 100644
+--- i/src/foldermodel.cpp
++++ w/src/foldermodel.cpp
+@@ -17,6 +17,8 @@
+ #include <QFile>
+ #include <QFileInfo>
+ #include <QFutureWatcher>
++#include <QStorageInfo>
++#include <QtConcurrent/QtConcurrentRun>
+ #include <QMimeDatabase>
+ #include <QLockFile>
+ #include <QMutex>
+@@ -361,6 +363,10 @@ void FolderModel::setFilter(const QStringList &filter) {
+ }
+ 
+ void FolderModel::setPath(const QString &path) {
++    if (path != m_path) {
++        m_available = -1;
++        emit storageChanged();
++    }
+     const QString clean = path.isEmpty() || isView(path) ? path : QDir::cleanPath(path);
+     if (clean == m_path)
+         return;
+@@ -390,6 +396,17 @@ void FolderModel::setPath(const QString &path) {
+ }
+ 
+ void FolderModel::loadPath() {
++    if (m_path.startsWith('/') && !m_path.contains("/gvfs/")) {
++        auto *space = new QFutureWatcher<qint64>(this);
++        connect(space, &QFutureWatcherBase::finished, this, [this, space, dir=m_path] {
++            if (dir == m_path && m_available != space->result()) {
++                m_available = space->result();
++                emit storageChanged();
++            }
++            space->deleteLater();
++        });
++        space->setFuture(QtConcurrent::run([dir=m_path] { return QStorageInfo(dir).bytesAvailable(); }));
++    }
+     // The old folder stays up while the new one is read, which locally takes
+     // a few milliseconds: swapping straight from one to the other avoids an
+     // empty frame between them. A slow listing (another machine's) clears it
+@@ -1947,6 +1964,7 @@ int FolderModel::itemCount(const QString &folder, bool showHidden, const std::fu
+ }
+ 
+ void FolderModel::reload() {
++
+     if (m_path.isEmpty())
+         return;
+     const quint64 generation = ++m_generation;
+@@ -2302,6 +2320,14 @@ bool FolderModel::isSelected(int row) const {
+     return row >= 0 && row < m_entries.size() && m_selected.contains(m_entries[row].path);
+ }
+ 
++qint64 FolderModel::selectedBytes() const {
++    qint64 sum = 0;
++    if (!m_selected.isEmpty())
++        for (const auto &e : m_entries)
++            if (!e.isDir && e.size > 0 && m_selected.contains(e.path)) sum += e.size;
++    return sum;
++}
++
+ QStringList FolderModel::selectedPaths() const {
+     // In the folder's order, not the order they were picked in.
+     QStringList paths;
+diff --git i/src/foldermodel.h w/src/foldermodel.h
+index 11a30c2..c8d5cbb 100644
+--- i/src/foldermodel.h
++++ w/src/foldermodel.h
+@@ -31,6 +31,8 @@ class FolderModel : public QAbstractListModel, public QQmlParserStatus {
+     Q_PROPERTY(bool showHidden READ showHidden WRITE setShowHidden NOTIFY showHiddenChanged)
+     Q_PROPERTY(QString sortMode READ sortMode WRITE setSortMode NOTIFY sortModeChanged)
+     Q_PROPERTY(bool foldersFirst READ foldersFirst WRITE setFoldersFirst NOTIFY foldersFirstChanged)
++    Q_PROPERTY(qint64 selectedBytes READ selectedBytes NOTIFY selectionChanged)
++    Q_PROPERTY(qint64 availableBytes READ availableBytes NOTIFY storageChanged)
+     Q_PROPERTY(int selectedCount READ selectedCount NOTIFY selectionChanged)
+     // Set, the folder lists what matches it here and in every folder below.
+     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged)
+@@ -129,6 +131,9 @@ public:
+ 
+     // The selection, kept by path so it survives a re-read or a re-sort.
+     // The views keep the cursor (the current item) themselves.
++    qint64 selectedBytes() const;
++    qint64 availableBytes() const { return m_available; }
++    Q_SIGNAL void storageChanged();
+     int selectedCount() const { return m_selected.size(); }
+     Q_INVOKABLE void selectOnly(int row);
+     Q_INVOKABLE void toggleSelected(int row);
+@@ -276,6 +281,7 @@ private:
+     void countFolders(quint64 generation, bool again = false);
+ 
+     QString m_path;
++    qint64 m_available = -1;
+     QVector<Entry> m_entries;
+     mutable QHash<QString, int> m_pathIndex;
+     mutable bool m_pathIndexDirty = true;
 diff --git i/src/places.cpp w/src/places.cpp
-index 5baccd1..643b81c 100644
+index 5baccd1..0c762b4 100644
 --- i/src/places.cpp
 +++ w/src/places.cpp
-@@ -196,6 +196,9 @@ void Places::refreshPlaces() {
+@@ -29,10 +29,9 @@ bool inHome(const QString &path, const QString &home) {
+ 
+ // Home's own folders, all but the dot-hidden ones and those hidden from
+ // Home (as refreshPlaces lists them), are already under Home.
+-bool listedUnderHome(const QString &path, const QString &home, const QStringList &hidden) {
+-    const QString clean = QDir::cleanPath(home);
+-    const QFileInfo info(path);
+-    return path == clean || (inHome(path, home) && !info.isHidden() && !hidden.contains(info.fileName()));
++bool listedUnderHome(const QString &path, const QString &home, const QStringList &) {
++    // Favorites may also be direct children of Home.
++    return path == home;
+ }
+ 
+ // Home's folders read capitalized there, as the XDG ones are: go as Go,
+@@ -196,6 +195,9 @@ void Places::refreshPlaces() {
          const int cmp = collator.compare(a, b);
          return cmp != 0 ? cmp < 0 : a < b;
      });
@@ -233,3 +1102,259 @@ index 5baccd1..643b81c 100644
      m_hidden = readHidden();
      names.removeIf([&](const QString &name) { return m_hidden.contains(name); });
      // Capitalize home folders unless two visible ones would share a label
+@@ -574,7 +576,7 @@ QVariantList Places::physicalDrives(const QList<Mount> &mounts) {
+         // media. Otherwise it can still unmount its filesystems.
+         const QString release = m.canEject ? "eject" : m.canUnmount ? "unmount" : "";
+         drives << QVariantMap{{"name", name.isEmpty() ? m.root : name}, {"path", m.root}, {"icon", "drive"},
+-                              {"release", release}, {"free", m.free}, {"identity", m.identity},
++                              {"release", release}, {"total", m.total}, {"free", m.free}, {"identity", m.identity},
+                               {"disk", m.disk}, {"filesystem", m.filesystem}, {"volumeKey", m.volumeKey},
+                               {"mounts", m.mounts}};
+     }
+@@ -771,6 +773,7 @@ QList<Places::Mount> Places::readMounts() {
+         Mount mount{root, device, type, v.name()};
+         // A read-only medium (an installer image, a DVD) has nothing
+         // free to speak of; it says nothing rather than "0 B free".
++        mount.total = v.bytesTotal();
+         mount.free = v.isReadOnly() ? -1 : v.bytesAvailable();
+         mounted << mount;
+     }
+diff --git i/src/places.h w/src/places.h
+index f1b9184..5ac5d0b 100644
+--- i/src/places.h
++++ w/src/places.h
+@@ -94,6 +94,7 @@ public:
+         bool canEject = false;
+         bool canUnmount = false;
+         qint64 free = -1;
++        qint64 total = -1;
+         QString identity;
+         QString disk;
+         QString filesystem;
+diff --git i/src/windows.cpp w/src/windows.cpp
+index c4b29c9..2ba1c95 100644
+--- i/src/windows.cpp
++++ w/src/windows.cpp
+@@ -56,6 +56,7 @@ Windows::~Windows() {
+     for (const Window &w : open) {
+         if (w.main.item)
+             w.main.item->disconnect(this);
++        for (const Pane &tab : w.tabs) delete tab.item.data();
+         delete w.split.item.data();
+         delete w.main.item.data();
+     }
+@@ -97,7 +98,7 @@ Backend *Windows::open(const QString &folder, const QString &select, QObject *ch
+     }
+     if (!parentWindow.isEmpty())
+         ForeignParent::attach(window, parentWindow);
+-    m_windows.prepend({main, {}});
++    m_windows.prepend({main, {}, {}});
+     connect(window, &QQuickWindow::closing, this, [this, window] { close(window); });
+ 
+     if (select.isEmpty()) {
+@@ -121,6 +122,7 @@ void Windows::close(QObject *window) {
+         Window w = m_windows.takeAt(i);
+         // The right pane goes before the window holding it. Releasing a
+         // backend also closes its preview, if one is open.
++        for (Pane &tab : w.tabs) release(tab);
+         release(w.split);
+         release(w.main);
+         return;
+@@ -134,6 +136,28 @@ Windows::Window *Windows::find(QObject *window) {
+     return nullptr;
+ }
+ 
++QObject *Windows::openTab(QObject *window, const QString &folder) {
++    auto *w = find(window);
++    if (!w) return nullptr;
++    Pane pane = makePane(m_pane, w->main.context);
++    if (!pane.item) return nullptr;
++    QQmlEngine::setObjectOwnership(pane.item, QQmlEngine::CppOwnership);
++    w->tabs.append(pane);
++    pane.backend->navigate(folder);
++    return pane.item;
++}
++
++void Windows::closeTab(QObject *window, QObject *item) {
++    if (auto *w = find(window)) {
++        for (int i = 0; i < w->tabs.size(); ++i) {
++            if (w->tabs[i].item != item) continue;
++            Pane pane = w->tabs.takeAt(i);
++            release(pane);
++            return;
++        }
++    }
++}
++
+ QObject *Windows::openSplit(QObject *window, const QString &folder) {
+     Window *w = find(window);
+     if (!w)
+diff --git i/src/windows.h w/src/windows.h
+index 285a667..efe0eae 100644
+--- i/src/windows.h
++++ w/src/windows.h
+@@ -43,6 +43,8 @@ public:
+     // and selection, starting at `folder`. Returns the pane, for Main.qml to
+     // put on the right.
+     Q_INVOKABLE QObject *openSplit(QObject *window, const QString &folder);
++    Q_INVOKABLE QObject *openTab(QObject *window, const QString &folder);
++    Q_INVOKABLE void closeTab(QObject *window, QObject *item);
+     Q_INVOKABLE void closeSplit(QObject *window);
+ 
+ private:
+@@ -57,6 +59,7 @@ private:
+     struct Window {
+         Pane main;
+         Pane split;
++        QList<Pane> tabs;
+     };
+     Pane makePane(QQmlComponent &component, QQmlContext *parent, QObject *chooser = nullptr);
+     Window *find(QObject *window);
+diff --git i/tests/test_places_disks.cpp w/tests/test_places_disks.cpp
+index 9b1aed6..a85935d 100644
+--- i/tests/test_places_disks.cpp
++++ w/tests/test_places_disks.cpp
+@@ -347,20 +347,20 @@ private slots:
+             QDir(home.path()).mkpath(dir);
+         const QString bookmarks = home.filePath(".config/gtk-3.0/bookmarks");
+         QDir().mkpath(QFileInfo(bookmarks).absolutePath());
+-        // Omarchy's seeded home folders and a remote bookmark are kept in
++        // Seeded home folders are favorites. Remote bookmarks stay in
+         // the file but not shown as pins.
+         write(bookmarks, QUrl::fromLocalFile(home.filePath("Downloads")).toEncoded() + " Downloads\n"
+                          "sftp://studio/srv Studio\n"
+                          + QUrl::fromLocalFile(home.filePath("Work/hype")).toEncoded() + " Slides\n");
+ 
+         Places places(home.path());
+-        QCOMPARE(places.pinned().size(), 1);
+-        QCOMPARE(places.pinned().at(0).toMap().value("name").toString(), QString("Slides"));
++        QCOMPARE(places.pinned().size(), 2);
++        QCOMPARE(places.pinned().at(1).toMap().value("name").toString(), QString("Slides"));
+ 
+         QCOMPARE(places.pin(home.filePath("Work/folio")), QString());
+         QVERIFY(places.isPinned(home.filePath("Work/folio")));
+-        QCOMPARE(places.pinned().size(), 2);
+-        QVERIFY(!places.pin(home.filePath("Downloads")).isEmpty()); // already under Home
++        QCOMPARE(places.pinned().size(), 3);
++        QCOMPARE(places.pin(home.filePath("Downloads")), QString()); // idempotent favorite
+         // Hidden folders in home aren't listed under Home, so they can be
+         // pinned.
+         QCOMPARE(places.pin(home.filePath(".config")), QString());
+@@ -379,7 +379,7 @@ private slots:
+         QFile legacyFile(bookmarks);
+         QVERIFY(legacyFile.open(QIODevice::ReadOnly));
+         QVERIFY(legacyFile.readAll().contains("Work/hype"));
+-        QCOMPARE(places.pinned().size(), 1);
++        QCOMPARE(places.pinned().size(), 2);
+     }
+ 
+     void placesReorderPinsInFolioBookmarks()
+@@ -399,7 +399,7 @@ private slots:
+         const QByteArray downloadsLine = QUrl::fromLocalFile(home.filePath("Downloads")).toEncoded() + " Downloads\n";
+         write(bookmarks, firstLine + duplicate + downloadsLine + secondLine + remote);
+         Places places(home.path());
+-        QCOMPARE(places.pinned().size(), 2);
++        QCOMPARE(places.pinned().size(), 3);
+ 
+         // Other Folio writes can add entries between sidebar refreshes.
+         // Moving a pin keeps untouched bookmarks in place and duplicates together.
+@@ -439,10 +439,10 @@ private slots:
+             paths << pin.toMap().value("path").toString();
+             names << pin.toMap().value("name").toString();
+         }
+-        QCOMPARE(paths, QStringList({second, third, first}));
+-        QCOMPARE(names, QStringList({"Slides", "files", "Folio Notes"}));
++        QCOMPARE(paths, QStringList({home.filePath("Downloads"), second, third, first}));
++        QCOMPARE(names, QStringList({"Downloads", "Slides", "files", "Folio Notes"}));
+         QVERIFY(!places.movePin(first, first));
+-        QVERIFY(!places.movePin(first, home.filePath("Downloads")));
++        QVERIFY(!places.movePin(first, home.path()));
+ 
+         // Folio reports a failed save without changing its in-memory order.
+         if (::geteuid() != 0) {
+@@ -594,11 +594,11 @@ private slots:
+         QVERIFY(places.isPinned(home.filePath("golang")));
+         QCOMPARE(names(places), QStringList({"Dropbox", "Elsewhere", "Work"}));
+ 
+-        // Shown in Home again, it's there rather than among the pins.
++        // Showing in Home preserves explicit favorites.
+         places.showInHome(home.filePath("golang"));
+         QCOMPARE(names(places), QStringList({"Dropbox", "Elsewhere", "Golang", "Work"}));
+         QVERIFY(!places.hiddenFromHome(home.filePath("golang")));
+-        QCOMPARE(places.pinned().size(), 0);
++        QCOMPARE(places.pinned().size(), 1);
+ 
+ 
+         // A name is kept whole, whatever it has in it: hiding one with a
+@@ -3785,7 +3785,7 @@ private slots:
+         QQuickItem *unmountedGlyph = glyphItem(unmountedRow);
+         QVERIFY(mountedGlyph && unmountedGlyph);
+         QCOMPARE(mountedGlyph->opacity(), 1.0);
+-        QCOMPARE(mountedGlyph->property("color").value<QColor>().rgba(), theme.foreground().rgba());
++        QCOMPARE(mountedGlyph->property("color").value<QColor>().rgba(), theme.accent().rgba());
+         QVERIFY(unmountedGlyph->opacity() < 1.0);
+         QCOMPARE(unmountedGlyph->property("color").value<QColor>().rgba(), theme.secondaryForeground().rgba());
+ 
+diff --git i/tests/test_ui.cpp w/tests/test_ui.cpp
+index 77587be..0a35b8f 100644
+--- i/tests/test_ui.cpp
++++ w/tests/test_ui.cpp
+@@ -15,6 +15,58 @@ class UiTests : public FolioTestBase {
+     Q_OBJECT
+ 
+ private slots:
++    void folioPlusNavigation()
++    {
++        QTemporaryDir home;
++        QVERIFY(QDir(home.path()).mkdir("Projects"));
++        FolioWindowFixture f(home.path(), home.path(), "grid", {1080, 680}, 1);
++        QVERIFY(f.ready);
++        QTRY_VERIFY(f.backend->folder()->availableBytes() >= 0);
++        QTest::keyClick(f.window, Qt::Key_T, Qt::ControlModifier);
++        QTRY_VERIFY(f.window->property("activePane").value<QQuickItem *>() != f.leftPane);
++        auto *tab = f.window->property("activePane").value<QQuickItem *>();
++        QVERIFY(tab);
++        auto *other = tab->property("paneBackend").value<Backend *>();
++        QVERIFY(other);
++        other->navigate(home.filePath("Projects"));
++        QTRY_COMPARE(other->path(),home.filePath("Projects"));
++        QCOMPARE(f.backend->path(),home.path());
++        QTest::keyClick(f.window, Qt::Key_Tab, Qt::ControlModifier);
++        QTRY_COMPARE(f.window->property("activePane").value<QQuickItem *>(),f.leftPane);
++        QTest::keyClick(f.window, Qt::Key_Tab, Qt::ControlModifier);
++        QTRY_COMPARE(f.window->property("activePane").value<QQuickItem *>(),tab);
++        QTest::keyClick(f.window, Qt::Key_W, Qt::ControlModifier);
++        QTRY_COMPARE(f.window->property("activePane").value<QQuickItem *>(),f.leftPane);
++        QTest::keyClick(f.window, Qt::Key_P, Qt::AltModifier);
++        QTRY_VERIFY(f.leftPane->property("showInspector").toBool());
++        QTest::keyClick(f.window, Qt::Key_P, Qt::AltModifier);
++        QTest::keyClick(f.window, Qt::Key_Comma, Qt::ControlModifier);
++        QTRY_VERIFY(f.window->property("optionsOpen").toBool());
++        QTest::keyClick(f.window, Qt::Key_Escape);
++        QTRY_VERIFY(!f.window->property("optionsOpen").toBool());
++        auto *prefs = f.window->property("prefs").value<QObject *>();
++        QVERIFY(prefs);
++        auto *tile = findVisibleItem(f.window->contentItem(), [](QQuickItem *item) {
++            return item->metaObject()->indexOfProperty("classic") >= 0;
++        });
++        QVERIFY(tile);
++        prefs->setProperty("appearance", "Classic");
++        QTRY_VERIFY(tile->property("classic").toBool());
++        prefs->setProperty("appearance", "Monochrome");
++        QTRY_VERIFY(!tile->property("classic").toBool());
++        prefs->setProperty("appearance", "Modern");
++        QMetaObject::invokeMethod(f.window, "chooseColor", Q_ARG(QVariant,QVariant(home.filePath("Projects"))));
++        QTRY_VERIFY(f.window->property("optionsOpen").toBool());
++        QTest::keyClick(f.window, Qt::Key_Escape);
++        QTRY_VERIFY(!f.window->property("optionsOpen").toBool());
++        prefs->setProperty("clickOnce", true);
++        QTRY_VERIFY(tile->property("singleClick").toBool());
++        clickItem(f.window, tile);
++        QTRY_COMPARE(f.backend->path(), home.filePath("Projects"));
++        prefs->setProperty("clickOnce", false);
++        QMetaObject::invokeMethod(f.window, "dashboard");
++        QTRY_COMPARE(f.backend->path(),QStringLiteral("recent:"));
++    }
+     void dragPicturesKeepTheLatestImage()
+     {
+         QQmlEngine engine;
