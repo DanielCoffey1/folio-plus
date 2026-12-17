@@ -1,14 +1,14 @@
 pkgname=folio-plus
-pkgver=1.4.0rc1
+pkgver=1.5.0rc1
 pkgrel=1
 pkgdesc='Theme-aware Folio with tabs, favorites and optional preview panel for Omarchy'
 arch=('x86_64')
 url='https://github.com/DanielCoffey1/folio-plus'
 license=('MIT')
 depends=('folio' 'python')
-_version=1.4.0-rc1
+_version=1.5.0-rc1
 source=("$url/releases/download/v$_version/folio-plus-$_version-x86_64.tar.gz")
-sha256sums=('ec30a85f8c2d68c33ed0d7256662d76b9fba1f4cea393e37a2afd0fa632f060d')
+sha256sums=('c76f59cea565531fbb3d1e5105c0f6033f00396ec070c1ea1b2323c54ef13d47')
 
 package() {
     cd "folio-plus-$_version-x86_64"
